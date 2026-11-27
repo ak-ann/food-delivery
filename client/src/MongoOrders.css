@@ -1,0 +1,599 @@
+
+.mongo-page {
+    width: 100%;
+    max-width: 1250px;
+    margin: 0 auto;
+    padding: 34px 28px 60px;
+    color: #222222;
+    box-sizing: border-box;
+}
+
+.mongo-page * {
+    box-sizing: border-box;
+}
+
+.mongo-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.mongo-eyebrow,
+.mongo-section-caption {
+    display: block;
+    color: #800020;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    margin-bottom: 9px;
+}
+
+.mongo-heading h1 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 750;
+    letter-spacing: -0.8px;
+}
+
+.mongo-heading p {
+    margin: 9px 0 0;
+    color: #777777;
+    font-size: 14px;
+}
+
+.mongo-counter {
+    min-width: 130px;
+    padding: 15px 22px;
+    border: 1px solid #eee5e8;
+    border-radius: 13px;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+
+.mongo-counter-number {
+    color: #800020;
+    font-size: 26px;
+    font-weight: 800;
+}
+
+.mongo-counter-label {
+    color: #777777;
+    font-size: 12px;
+}
+
+.mongo-form-card,
+.mongo-order-card,
+.mongo-empty-state {
+    background: #ffffff;
+    border: 1px solid #eee8ea;
+    border-radius: 16px;
+    box-shadow: 0 5px 22px rgba(45, 20, 28, 0.045);
+}
+
+.mongo-form-card {
+    padding: 27px;
+    margin-bottom: 38px;
+}
+
+.mongo-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.mongo-section-heading h2 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 750;
+}
+
+.mongo-section-caption {
+    margin-bottom: 6px;
+    font-size: 10px;
+}
+
+.mongo-fields-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.mongo-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.mongo-field > span {
+    color: #444444;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.mongo-field input,
+.mongo-field select,
+.mongo-field textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #e5dfe1;
+    border-radius: 9px;
+    outline: none;
+    background: #fdfcfc;
+    color: #252525;
+    font: inherit;
+    font-size: 14px;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.mongo-field input,
+.mongo-field select {
+    height: 44px;
+}
+
+.mongo-field textarea {
+    resize: vertical;
+    min-height: 70px;
+}
+
+.mongo-field input:focus,
+.mongo-field select:focus,
+.mongo-field textarea:focus {
+    border-color: #800020;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(128, 0, 32, 0.08);
+}
+
+.mongo-field input::placeholder,
+.mongo-field textarea::placeholder {
+    color: #aaa1a4;
+}
+
+.mongo-field-wide {
+    grid-column: 1 / -1;
+}
+
+.mongo-items-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin: 30px 0 16px;
+}
+
+.mongo-items-heading h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.mongo-items-heading p {
+    margin: 5px 0 0;
+    color: #888888;
+    font-size: 12px;
+}
+
+.mongo-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.mongo-item-row {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) 110px 130px 35px;
+    align-items: end;
+    gap: 13px;
+    padding: 15px;
+    background: #faf8f9;
+    border: 1px solid #f0e9eb;
+    border-radius: 11px;
+}
+
+.mongo-remove-item {
+    width: 34px;
+    height: 42px;
+    border: none;
+    border-radius: 8px;
+    background: #f3e7eb;
+    color: #800020;
+    font-size: 24px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.mongo-remove-item:hover:not(:disabled) {
+    background: #ead2da;
+}
+
+.mongo-remove-item:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.mongo-form-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #eee8ea;
+}
+
+.mongo-total {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.mongo-total span,
+.mongo-order-bottom > div:first-child span {
+    color: #888888;
+    font-size: 12px;
+}
+
+.mongo-total strong {
+    color: #800020;
+    font-size: 24px;
+}
+
+.mongo-button {
+    min-height: 40px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.mongo-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.mongo-button-primary {
+    min-width: 190px;
+    min-height: 46px;
+    border: 1px solid #800020;
+    background: #800020;
+    color: #ffffff;
+}
+
+.mongo-button-primary:hover:not(:disabled) {
+    background: #66001a;
+    transform: translateY(-1px);
+}
+
+.mongo-button-light {
+    border: 1px solid #e9dfe2;
+    background: #ffffff;
+    color: #555555;
+}
+
+.mongo-button-light:hover {
+    border-color: #800020;
+    color: #800020;
+}
+
+.mongo-button-outline {
+    border: 1px solid #800020;
+    background: #ffffff;
+    color: #800020;
+}
+
+.mongo-button-outline:hover {
+    background: #800020;
+    color: #ffffff;
+}
+
+.mongo-orders-section {
+    margin-top: 10px;
+}
+
+.mongo-orders-section > .mongo-section-heading {
+    margin-bottom: 20px;
+}
+
+.mongo-orders-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.mongo-order-card {
+    padding: 21px;
+    min-width: 0;
+    transition: box-shadow 0.2s, transform 0.2s;
+}
+
+.mongo-order-card:hover {
+    box-shadow: 0 9px 28px rgba(45, 20, 28, 0.08);
+    transform: translateY(-2px);
+}
+
+.mongo-order-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #f0eaec;
+}
+
+.mongo-order-number {
+    color: #999094;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 1px;
+}
+
+.mongo-order-top h3 {
+    margin: 6px 0 0;
+    font-size: 18px;
+    font-weight: 750;
+}
+
+.mongo-status {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.status-pending {
+    background: #fff4df;
+    color: #946300;
+}
+
+.status-delivering {
+    background: #f0e9ff;
+    color: #6740a0;
+}
+
+.status-delivered {
+    background: #e5f5eb;
+    color: #267447;
+}
+
+.status-cancelled {
+    background: #fbe9eb;
+    color: #a12a3d;
+}
+
+.mongo-order-info {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    padding: 17px 0;
+}
+
+.mongo-order-info > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.mongo-order-info span,
+.mongo-products-title {
+    color: #999094;
+    font-size: 11px;
+}
+
+.mongo-order-info strong {
+    overflow-wrap: anywhere;
+    color: #333333;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.mongo-order-address {
+    grid-column: 1 / -1;
+}
+
+.mongo-order-products {
+    padding: 14px;
+    border-radius: 10px;
+    background: #faf8f9;
+}
+
+.mongo-products-title {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 700;
+}
+
+.mongo-product-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+    color: #555555;
+    font-size: 12px;
+}
+
+.mongo-product-line strong {
+    flex-shrink: 0;
+    color: #333333;
+}
+
+.mongo-order-comment {
+    margin: 13px 0 0;
+    color: #777777;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.mongo-order-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    margin-top: 17px;
+}
+
+.mongo-order-bottom > div:first-child {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.mongo-order-bottom > div:first-child strong {
+    color: #800020;
+    font-size: 20px;
+}
+
+.mongo-order-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mongo-button-edit {
+    border: 1px solid #800020;
+    background: #ffffff;
+    color: #800020;
+}
+
+.mongo-button-edit:hover {
+    background: #800020;
+    color: #ffffff;
+}
+
+.mongo-button-delete {
+    border: 1px solid #eadfe2;
+    background: #ffffff;
+    color: #8c5967;
+}
+
+.mongo-button-delete:hover {
+    border-color: #b52b45;
+    background: #fff3f4;
+    color: #a51e38;
+}
+
+.mongo-alert {
+    margin-bottom: 18px;
+    padding: 13px 16px;
+    border-radius: 9px;
+    font-size: 13px;
+}
+
+.mongo-alert-error {
+    border: 1px solid #f0cbd1;
+    background: #fff3f4;
+    color: #a51e38;
+}
+
+.mongo-alert-success {
+    border: 1px solid #cce8d5;
+    background: #f0faf3;
+    color: #267447;
+}
+
+.mongo-empty-state {
+    padding: 55px 20px;
+    text-align: center;
+}
+
+.mongo-empty-icon {
+    margin-bottom: 12px;
+    color: #c9aab3;
+    font-size: 35px;
+}
+
+.mongo-empty-state h3 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.mongo-empty-state p {
+    margin: 8px 0 0;
+    color: #888888;
+    font-size: 13px;
+}
+
+@media (max-width: 850px) {
+    .mongo-orders-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .mongo-item-row {
+        grid-template-columns: minmax(0, 1fr) 100px 110px 35px;
+    }
+}
+
+@media (max-width: 600px) {
+    .mongo-page {
+        padding: 22px 14px 40px;
+    }
+
+    .mongo-heading {
+        align-items: flex-start;
+    }
+
+    .mongo-heading h1 {
+        font-size: 24px;
+    }
+
+    .mongo-counter {
+        min-width: 95px;
+        padding: 12px;
+    }
+
+    .mongo-form-card {
+        padding: 18px 14px;
+    }
+
+    .mongo-fields-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .mongo-field-wide {
+        grid-column: auto;
+    }
+
+    .mongo-item-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .mongo-item-name {
+        grid-column: 1 / -1;
+    }
+
+    .mongo-remove-item {
+        width: 100%;
+    }
+
+    .mongo-form-footer {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .mongo-button-primary {
+        width: 100%;
+    }
+
+    .mongo-order-bottom {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .mongo-order-actions {
+        width: 100%;
+    }
+
+    .mongo-order-actions .mongo-button {
+        flex: 1;
+    }
+}

@@ -1,6 +1,8 @@
 
 import { useEffect, useState } from 'react';
 import Orders from './Orders';
+import MongoOrders from './MongoOrders';
+
 import {
   loginUser,
   registerUser,
@@ -12,6 +14,8 @@ function App() {
   const [showOrders, setShowOrders] = useState(true);
   const [checking, setChecking] = useState(true);
   const [mode, setMode] = useState('login');
+
+  const [database, setDatabase] = useState('postgres');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -114,19 +118,45 @@ function App() {
         <div style={styles.topbar}>
           <span>Вы вошли: {user.email}</span>
 
-          <button
-            style={styles.logout}
-            onClick={() => setShowOrders(!showOrders)}
-          >
-            {showOrders ? 'Скрыть заказы' : 'Показать заказы'}
-          </button>
+          <div style={styles.actions}>
+            <button
+              style={database === 'postgres' ? styles.activeTab : styles.logout}
+              onClick={() => {
+                setDatabase('postgres');
+                setShowOrders(true);
+              }}
+            >
+              PostgreSQL
+            </button>
 
-          <button style={styles.logout} onClick={handleLogout}>
-            Выйти
-          </button>
+            <button
+              style={database === 'mongo' ? styles.activeTab : styles.logout}
+              onClick={() => {
+                setDatabase('mongo');
+                setShowOrders(true);
+              }}
+            >
+              MongoDB
+            </button>
+
+            <button
+              style={styles.logout}
+              onClick={() => setShowOrders(!showOrders)}
+            >
+              {showOrders ? 'Скрыть заказы' : 'Показать заказы'}
+            </button>
+
+            <button style={styles.logout} onClick={handleLogout}>
+              Выйти
+            </button>
+          </div>
         </div>
 
-        {showOrders && <Orders />}
+        {showOrders && (
+          database === 'postgres'
+            ? <Orders />
+            : <MongoOrders />
+        )}
       </>
     );
   }
@@ -301,9 +331,17 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '12px',
     background: '#FFFFFF',
     borderBottom: '1px solid #EEEEEE',
     color: '#333333',
+  },
+  actions: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '10px',
   },
   logout: {
     padding: '9px 18px',
@@ -312,6 +350,15 @@ const styles = {
     border: 'none',
     borderRadius: '7px',
     cursor: 'pointer',
+  },
+  activeTab: {
+    padding: '9px 18px',
+    background: '#660033',
+    color: '#FFFFFF',
+    border: '2px solid #800020',
+    borderRadius: '7px',
+    cursor: 'pointer',
+    fontWeight: 'bold',
   },
 };
 
