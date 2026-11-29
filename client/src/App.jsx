@@ -119,25 +119,7 @@ function App() {
           <span>Вы вошли: {user.email}</span>
 
           <div style={styles.actions}>
-            <button
-              style={database === 'postgres' ? styles.activeTab : styles.logout}
-              onClick={() => {
-                setDatabase('postgres');
-                setShowOrders(true);
-              }}
-            >
-              PostgreSQL
-            </button>
-
-            <button
-              style={database === 'mongo' ? styles.activeTab : styles.logout}
-              onClick={() => {
-                setDatabase('mongo');
-                setShowOrders(true);
-              }}
-            >
-              MongoDB
-            </button>
+            
 
             <button
               style={styles.logout}

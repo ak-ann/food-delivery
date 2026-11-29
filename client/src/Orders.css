@@ -109,3 +109,20 @@
     transform: rotate(360deg);
   }
 }
+
+.field-error {
+  color: #C62828;
+  font-size: 13px;
+  margin: 4px 0 10px;
+}
+
+.order-form input:focus,
+.order-form textarea:focus,
+.order-form select:focus {
+  outline: none;
+  border-color: #800020;
+}
+
+.order-form input:invalid {
+  box-shadow: none;
+}
