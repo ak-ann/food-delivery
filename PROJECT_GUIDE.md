@@ -1,26 +1,28 @@
 # Руководство по проекту Food Delivery
 
-Документ описывает фактическое устройство проекта и его текущее поведение, чтобы по нему можно было ориентироваться при дальнейшей разработке. Это описание существующего кода, а не список уже реализованных возможностей: отмеченные ниже ограничения и несовпадения пока присутствуют в проекте.
+Документ описывает фактическое устройство проекта и его текущее поведение, чтобы по нему можно было ориентироваться при дальнейшей разработке. В проекте есть два отдельных API заказов: PostgreSQL/Sequelize и MongoDB/Mongoose. Это описание существующего кода, а не список уже реализованных возможностей: отмеченные ниже ограничения и несовпадения пока присутствуют в проекте.
 
 ## 1. Что это за приложение
 
 Food Delivery — веб-приложение для управления заказами доставки еды:
 
 - **Клиент:** React 19, Vite, JavaScript и Axios. Администратор входит в систему, просматривает заказы, создаёт, редактирует и удаляет их.
-- **Сервер:** Node.js, Express 5. Предоставляет HTTP API для регистрации, входа, профиля и операций с заказами.
-- **Хранилище:** PostgreSQL через Sequelize 6. Модели и изменения схемы находятся в `models/` и `migrations/`.
+- **Сервер PostgreSQL:** Node.js, Express 5 в `server.js`. Предоставляет API авторизации и заказов.
+- **Сервер MongoDB:** отдельный Express-сервер в `server-mongo.js`, слушает порт `3001` и подключается через Mongoose.
+- **Хранилище:** PostgreSQL через Sequelize 6 и MongoDB через Mongoose. Это разные базы с отдельными моделями, маршрутами и серверами; записи не синхронизируются между ними.
 - **Авторизация:** пароль хранится в виде bcrypt-хеша; после входа клиент получает JWT и сохраняет его в `localStorage`.
 
 Основной путь запроса:
 
 ```text
 React-компонент
-  -> client/src/api.js (Axios)
-  -> Express route
+  -> client/src/api.js или mongoApi.js (Axios)
+  -> Express route выбранного backend
   -> middleware (если подключено к маршруту)
-  -> controller (для заказов) / обработчик (для auth)
-  -> Sequelize model
-  -> PostgreSQL
+  -> controller / обработчик
+  -> Sequelize model -> PostgreSQL
+     либо
+  -> Mongoose model -> MongoDB
 ```
 
 ## 2. Структура репозитория
@@ -48,32 +50,45 @@ food-delivery/
 │   └── orderRoutes.js        # HTTP-маршруты заказов
 ├── seeders/
 │   └── 20260921210032-demo-orders.js
+├── server-mongo.js           # отдельный API MongoDB, порт 3001
+├── mongo/
+│   ├── config/db.js          # подключение Mongoose по MONGO_URI
+│   ├── models/Order.js       # схема Mongo-заказа и вложенных товаров
+│   ├── routes/orderRoutes.js # маршруты /mongo/orders
+│   └── controllers/
+│       └── orderController.js # Mongo CRUD и изменение количества товара
 └── client/
     ├── package.json          # зависимости и команды frontend
     ├── vite.config.js
     ├── index.html
     └── src/
         ├── main.jsx          # точка входа React
-        ├── App.jsx           # вход/регистрация и состояние сессии
-        ├── Orders.jsx        # список и форма заказов
-        ├── api.js            # HTTP-функции клиента
+        ├── App.jsx           # вход/регистрация и выбор БД
+        ├── Orders.jsx        # список и форма заказов PostgreSQL
+        ├── MongoOrders.jsx   # список и форма заказов MongoDB
+        ├── api.js            # HTTP-функции PostgreSQL/auth
+        ├── mongoApi.js       # HTTP-функции MongoDB
         ├── index.css
         ├── App.css
-        └── Orders.css
+        ├── Orders.css
+        └── MongoOrders.css
 ```
 
 `node_modules/` и `client/node_modules/` — установленные зависимости, не исходный код приложения. Файл `client/README.md` — оставшаяся стандартная инструкция шаблона React + Vite; актуальное описание проекта находится здесь.
 
 ## 3. Запуск и конфигурация
 
-Для разработки сервер и клиент запускаются отдельно из двух терминалов.
+Для разработки PostgreSQL API, MongoDB API и клиент запускаются отдельно. Если тестируется только один вариант хранения заказов, нужен только соответствующий API; авторизация и PostgreSQL-часть используют сервер на 3000.
 
 ```powershell
-# Из корня репозитория: backend
+# Терминал 1, из корня: API PostgreSQL и авторизация, порт 3000
 npm install
 npm run dev
 
-# Из client/: frontend
+# Терминал 2, из корня: API MongoDB, порт 3001
+node server-mongo.js
+
+# Терминал 3, из client/: frontend Vite
 cd client
 npm install
 npm run dev
@@ -91,13 +106,13 @@ npm run preview           # локальный просмотр production-сб�
 npm run lint               # ESLint
 ```
 
-Сервер сейчас слушает порт `3000`. Клиент использует `import.meta.env.VITE_API_URL` как Axios `baseURL`. В корневом `.env` предусмотрены `DATABASE_URL` и `JWT_SECRET`, но это серверные переменные. Для Vite переменная должна быть доступна самому клиенту, например через `client/.env.local`:
+`server.js` слушает порт `3000`, а `server-mongo.js` — порт `3001`. PostgreSQL/auth-клиент использует `import.meta.env.VITE_API_URL` как Axios `baseURL`. Mongo-клиент в `client/src/mongoApi.js` пока жёстко настроен на `http://localhost:3001/mongo`; Vite proxy не настроен. Серверные переменные окружения: `DATABASE_URL`, `JWT_SECRET` и `MONGO_URI`. Для Vite переменная должна быть доступна самому клиенту, например через `client/.env.local`:
 
 ```dotenv
 VITE_API_URL=http://localhost:3000
 ```
 
-После изменения переменных Vite нужно перезапустить. Не помещайте секреты в переменные с префиксом `VITE_`: такие значения встраиваются в frontend-сборку и доступны браузеру.
+После изменения переменных Vite нужно перезапустить. Не помещайте секреты в переменные с префиксом `VITE_`: такие значения встраиваются в frontend-сборку и доступны браузеру. Сервер MongoDB подключается к базе до запуска HTTP listener; без корректной `MONGO_URI` его API не стартует.
 
 `config/config.json` выбирает `DATABASE_URL` для development, test и production; во всех трёх случаях диалект — PostgreSQL. `models/index.js` выбирает среду по `NODE_ENV` (по умолчанию `development`) и инициализирует Sequelize. `.sequelizerc` задаёт CLI пути к конфигурации, моделям, миграциям и seed-файлам.
 
@@ -360,3 +375,261 @@ fetchProfile()            // GET    /auth/profile
 - При ошибках сетевых операций создания/изменения/удаления компонент использует уведомление, а не общий блок `error`. Удаление выполняется без подтверждения.
 
 При продолжении разработки сначала сверяйте фактический код и миграционную историю с этим документом: руководство фиксирует текущее состояние и должно обновляться, когда меняются API, схема или сценарии интерфейса.
+
+## 10. Второй backend: MongoDB
+
+MongoDB — не режим Sequelize и не дополнительная таблица PostgreSQL. Это отдельное приложение Node.js с отдельным соединением, портом, Mongoose-схемой, контроллерами и HTTP-маршрутами. Frontend переключается между двумя наборами компонентов и отправляет запросы разным серверам.
+
+### Запуск Mongo-сервера и подключение
+
+`server-mongo.js` выполняет последовательность: загрузить `.env` → создать Express app → подключить CORS и `express.json()` → зарегистрировать Mongo-router → подключиться к базе → начать слушать порт `3001`.
+
+```js
+app.use(cors());
+app.use(express.json());
+app.use("/mongo/orders", orderRoutes);
+
+const startServer = async () => {
+  try {
+    await connectDB();
+    app.listen(3001, () => {
+      console.log("MongoDB server running on port 3001");
+    });
+  } catch (error) {
+    console.error("Server startup error:", error.message);
+    process.exit(1);
+  }
+};
+```
+
+Файл `mongo/config/db.js` экспортирует `connectDB()`:
+
+1. Проверяет, что `process.env.MONGO_URI` задана.
+2. Вызывает `mongoose.connect(MONGO_URI)`.
+3. При успешном соединении пишет `MongoDB connected`.
+4. При ошибке пишет сообщение и завершает процесс с кодом `1`.
+
+Маршрут `GET http://localhost:3001/` в `server-mongo.js` — простая проверка доступности процесса; он не проверяет содержимое коллекции.
+
+Для локального запуска в корневом `.env` должна быть строка подключения MongoDB:
+
+```dotenv
+MONGO_URI=mongodb://127.0.0.1:27017/food_delivery
+```
+
+Используйте фактический URI своей базы и не публикуйте его, если он содержит пароль. Для Mongo-сервера нет отдельного npm script: запускайте `node server-mongo.js` из корня проекта.
+
+### Mongo-схема заказа
+
+`mongo/models/Order.js` создаёт Mongoose-модель `Order`. В отличие от PostgreSQL, id документа — строковый Mongo ObjectId (`_id`), а товары — вложенные документы с собственными `_id`.
+
+| Поле | Тип/ограничение | Назначение |
+|---|---|---|
+| `customerName` | String, required, trim | Имя клиента |
+| `phone` | String, required, trim | Телефон |
+| `address` | String, required, trim | Адрес доставки |
+| `deliveryComment` | String, default `""` | Инструкция курьеру |
+| `restaurant` | String, required, trim | Ресторан |
+| `items` | массив вложенных `itemSchema`, минимум 1 элемент | Позиции заказа |
+| `items[].name` | String, required, trim | Название товара |
+| `items[].quantity` | Number, required, минимум 1 | Количество |
+| `items[].price` | Number, required, минимум 0 | Цена за одну единицу |
+| `totalPrice` | Number, required, минимум 0 | Сумма, передаваемая клиентом |
+| `status` | enum из четырёх вариантов | Статус, по умолчанию `В обработке` |
+| `createdAt` | Date, default `Date.now` | Дата создания |
+
+Допустимые статусы Mongo-схемы: `В обработке`, `Доставляется`, `Доставлен`, `Отменён`. Mongoose создаёт поля `_id` автоматически; для каждого вложенного товара также создаётся `_id`, используемый PATCH-маршрутом.
+
+Пример документа:
+
+```json
+{
+  "_id": "665f1a2b3c4d5e6f7890abcd",
+  "customerName": "Анна Иванова",
+  "phone": "+375291234567",
+  "address": "Минск, ул. Ленина, 10",
+  "deliveryComment": "Позвонить у подъезда",
+  "restaurant": "Pizza House",
+  "items": [
+    {
+      "_id": "665f1a2b3c4d5e6f7890abce",
+      "name": "Пицца",
+      "quantity": 2,
+      "price": 14.25
+    }
+  ],
+  "totalPrice": 28.5,
+  "status": "В обработке"
+}
+```
+
+Сумма на клиенте вычисляется как сумма `quantity * price` для каждого товара. Mongo-схема проверяет, что `totalPrice` — неотрицательное число, но сама не сверяет его с суммой позиций.
+
+### Mongo-маршруты и контроллеры
+
+`mongo/routes/orderRoutes.js` присоединяет обработчики из `mongo/controllers/orderController.js` под префиксом `/mongo/orders`:
+
+| Метод и путь | Функция контроллера | Успех |
+|---|---|---|
+| `GET /mongo/orders` | `getAllOrders` | `200`, массив документов |
+| `GET /mongo/orders/:id` | `getOrderById` | `200`, документ |
+| `POST /mongo/orders` | `createOrder` | `201`, `{ message, order }` |
+| `PUT /mongo/orders/:id` | `updateOrder` | `200`, `{ message, order }` |
+| `DELETE /mongo/orders/:id` | `deleteOrder` | `200`, `{ message, order }` |
+| `PATCH /mongo/orders/:id/items/:itemId` | `updateOrderItem` | `200`, `{ message, order }` |
+
+Функции контроллера работают так:
+
+- `getAllOrders(req, res)` делает `Order.find().sort({ createdAt: -1 })`: новые заказы идут первыми. При ошибке возвращает `500` с `message` и текстом ошибки.
+- `getOrderById(req, res)` сперва проверяет `mongoose.isValidObjectId(id)`. Неверный формат — `400`, валидный, но отсутствующий документ — `404`, найденный документ — `200`.
+- `createOrder(req, res)` передаёт всё тело `req.body` в `Order.create()`. Проверки `required`, `enum`, `min`, trim и массива товаров выполняет Mongoose-схема. Успех — `201`; ошибка валидации/записи — `400`.
+- `updateOrder(req, res)` проверяет ObjectId, затем вызывает `findByIdAndUpdate(id, req.body, { new: true, runValidators: true })`. `new: true` просит вернуть уже обновлённый документ; `runValidators` включает schema validators. Не найден — `404`, успех — `200`, ошибка — `400`. Это обновление по содержимому тела; frontend отправляет полную форму заказа.
+- `deleteOrder(req, res)` проверяет ObjectId и вызывает `findByIdAndDelete`. Невалидный id — `400`, отсутствующая запись — `404`, удалённая запись возвращается в JSON с кодом `200`.
+- `updateOrderItem(req, res)` получает id заказа и товара из URL и `quantity` из тела. Проверяет оба ObjectId и что количество — целое число больше нуля. Затем `findOneAndUpdate` ищет заказ вместе с вложенным `items._id` и меняет только `"items.$.quantity"`. Если заказ/позиция не найдены — `404`; результат с обновлённым заказом — `200`.
+
+Пример частичного обновления количества:
+
+```http
+PATCH /mongo/orders/665f1a2b3c4d5e6f7890abcd/items/665f1a2b3c4d5e6f7890abce
+Content-Type: application/json
+```
+
+```json
+{ "quantity": 3 }
+```
+
+Особенность текущего PATCH: он меняет только quantity и **не пересчитывает `totalPrice`**. После этого итог заказа может перестать соответствовать позициям; если используете этот endpoint в интерфейсе, согласованно обновляйте сумму либо пересчитывайте её на backend.
+
+На Mongo-маршрутах сейчас нет `authMiddleware` или другой проверки роли. Наличие авторизации в React не защищает эти endpoints от прямого HTTP-запроса. Не выставляйте такой API в недоверенную сеть без серверной авторизации.
+
+### Mongo-клиентский API
+
+`client/src/mongoApi.js` создаёт отдельный Axios-инстанс:
+
+```js
+const mongoApi = axios.create({
+  baseURL: "http://localhost:3001/mongo"
+});
+```
+
+Экспортированные функции и используемые адреса:
+
+```js
+fetchMongoOrders()                    // GET    /orders
+fetchMongoOrderById(id)               // GET    /orders/:id
+addMongoOrder(order)                  // POST   /orders
+updateMongoOrder(id, order)           // PUT    /orders/:id
+deleteMongoOrder(id)                  // DELETE /orders/:id
+updateMongoOrderItem(orderId, itemId, quantity) // PATCH /orders/:id/items/:itemId
+```
+
+Поскольку base URL содержит `/mongo`, запрос `fetchMongoOrders()` приходит на `GET http://localhost:3001/mongo/orders`. Эти функции возвращают `response.data`, а не Axios response. В частности, create/update возвращают объект-обёртку `{ message, order }`; Mongo-форма после записи не полагается на него, а повторно загружает весь список.
+
+`fetchMongoOrderById` и `updateMongoOrderItem` сейчас экспортированы как API helpers, но компонент `MongoOrders.jsx` их не импортирует. PATCH-функция на текущем экране не вызывается.
+
+## 11. Как работает выбор базы и Mongo-экран
+
+### Переключение в `App.jsx`
+
+Состояние `database` начинается со значения `'postgres'`. В панели администратора находятся две кнопки:
+
+- `PostgreSQL` ставит `database` в `'postgres'`;
+- `MongoDB` ставит `database` в `'mongo'`;
+- обе также устанавливают `showOrders` в `true`, чтобы после переключения снова показать экран;
+- кнопка показа/скрытия переключает `showOrders`;
+- внутри условного рендера выбирается `<Orders />` или `<MongoOrders />`.
+
+Упрощённый фрагмент фактической схемы переключения:
+
+```jsx
+{showOrders && (
+  database === 'postgres'
+    ? <Orders />
+    : <MongoOrders />
+)}
+```
+
+Компоненты монтируются по одному. Поэтому каждый загружает список при собственном монтировании; переключение базы размонтирует текущий экран и монтирует другой. Переключатель виден только прошедшему frontend-проверку роли `admin`.
+
+### Состояние и вычисления в `MongoOrders.jsx`
+
+Mongo-форма использует документную структуру, отличную от PostgreSQL-формы. `emptyForm` содержит клиента, телефон, адрес, комментарий, ресторан, статус и массив `items`; в начальном массиве одна пустая позиция товара. Состояние компонента:
+
+- `orders` — документы Mongo, ключ документа `_id`;
+- `form` — редактируемые поля формы и строки товаров;
+- `editingId` — `_id` документа при редактировании, иначе `null`;
+- `loading`, `saving` — загрузка списка и сохранение формы;
+- `error`, `message` — сообщения пользователю.
+
+Вычисляемое значение `totalPrice` пересчитывается на каждом рендере:
+
+```js
+const totalPrice = form.items.reduce(
+  (sum, item) =>
+    sum + Number(item.quantity || 0) * Number(item.price || 0),
+  0
+);
+```
+
+Основные функции компонента:
+
+- `loadOrders()` включает индикатор загрузки, очищает ошибку, вызывает `fetchMongoOrders()` и записывает результат в `orders`. Принимает либо массив, либо объект с массивом `orders`; при сбое выводит серверное `message` или текст о недоступности MongoDB. В `finally` выключает загрузку. Вызывается при первом mount, по кнопке «Обновить» и после успешной записи/удаления.
+- `useEffect(() => loadOrders(), [])` загружает начальный список один раз при монтировании. В отличие от PostgreSQL-компонента, AbortController здесь не используется.
+- `handleFieldChange(event)` обновляет поле верхнего уровня по `event.target.name` и `value`.
+- `handleItemChange(index, field, value)` заменяет указанное поле только в товаре с соответствующим индексом; состояние обновляется иммутабельно через `map`.
+- `addItemField()` добавляет пустую товарную позицию с quantity `1` и price `0`.
+- `removeItemField(index)` удаляет позицию по индексу. Кнопка в разметке заблокирована, если в форме остался один товар.
+- `resetForm()` возвращает `emptyForm`, сбрасывает `editingId` и очищает сообщения.
+- `handleEdit(order)` переносит все поля документа в форму, сохраняет вложенные `_id` товаров, задаёт дефолты для отсутствующих значений и прокручивает страницу к форме. Сохраняемые `_id` позволяют React сохранить ключ товара, а серверу — адресовать конкретный subdocument при PATCH.
+- `handleSubmit(event)` отменяет браузерную отправку; преобразует/обрезает поля и числовые значения товаров; выполняет проверки обязательных текстовых полей и списка товаров; формирует `orderData` вместе с вычисленным `totalPrice`. Если есть `editingId`, отправляет PUT, иначе POST. При успехе сбрасывает форму и обновляет список через `loadOrders`; ошибки отображает, а `saving` сбрасывает в `finally`.
+- `handleDelete(id)` спрашивает подтверждение через `window.confirm`; при согласии вызывает DELETE и затем перечитывает список. Если удалялся редактируемый заказ, сбрасывает форму. Ошибку показывает в alert-компоненте.
+
+Валидация frontend-перед сохранением:
+
+1. `customerName`, `phone`, `address`, `restaurant` после `trim()` не должны быть пустыми.
+2. После подготовки должен оставаться хотя бы один товар.
+3. У каждого товара нужно название, конечное количество не меньше 1 и конечная неотрицательная цена. В интерфейсе поле quantity имеет `type="number"`, `min="1"`, `step="1"`; в JS-обработчике отдельно проверяются конечность и нижняя граница.
+4. Значения quantity и price приводятся к `Number`, строковые `_id` сохраняются для существующих товаров.
+
+Сумма показывается в футере формы и передаётся в `totalPrice`. В карточках список товаров отображает `name × quantity`, а сумму конкретной строки вычисляет как `price * quantity`. Отображение валюты на Mongo-экране не задано.
+
+При загрузке Mongo-экрана показывается текст загрузки; при пустом массиве — пустое состояние; иначе отображаются карточки. Каждая карточка использует Mongo `_id`, показывает статус с CSS-классом, контактные данные, адрес, строки состава, комментарий (если есть), сумму и кнопки edit/delete.
+
+`MongoOrders.css` отвечает только за внешний вид Mongo-экрана: сетку полей/карточек, кнопки, статусы и responsive-поведение. В нём нет бизнес-логики.
+
+## 12. Сквозная карта функций: где менять код
+
+| Что требуется изменить | Начинать с файла | Где продолжить поток |
+|---|---|---|
+| HTTP-порт или middleware PostgreSQL API | `server.js` | `routes/`, затем controller |
+| PostgreSQL регистрация/вход/профиль | `routes/auth.js` | `models/user.js`, `middleware/auth.js`, затем `App.jsx` |
+| Проверку JWT | `middleware/auth.js` | роуты, где подключён middleware |
+| Проверку роли | `middleware/isAdmin.js` | `routes/orderRoutes.js` и frontend-условие в `App.jsx` |
+| PostgreSQL маршрут заказов | `routes/orderRoutes.js` | обработчик в `controllers/orderController.js` |
+| Бизнес-логику PostgreSQL-заказа | `controllers/orderController.js` | `models/order.js`, migration, `client/src/Orders.jsx` |
+| PostgreSQL структуру таблицы | новая migration в `migrations/` | модель `models/order.js`; не редактировать только старую уже применённую миграцию |
+| Заполнение тестовыми PostgreSQL-данными | файл в `seeders/` | схема таблицы и обратная операция `down` |
+| Mongo HTTP endpoint | `mongo/routes/orderRoutes.js` | функция `mongo/controllers/orderController.js` |
+| Mongo правила/поля заказа | `mongo/models/Order.js` | контроллер при необходимости, форма `MongoOrders.jsx` |
+| Mongo DB connection | `mongo/config/db.js` | `server-mongo.js`, переменная `MONGO_URI` |
+| Mongo порт, CORS или JSON middleware | `server-mongo.js` | клиентский адрес `client/src/mongoApi.js` |
+| Вызов Mongo endpoint из браузера | `client/src/mongoApi.js` | `client/src/MongoOrders.jsx` |
+| Форму и карточки PostgreSQL | `client/src/Orders.jsx` | `client/src/Orders.css`, API `client/src/api.js` |
+| Форму/позиции/карточки Mongo | `client/src/MongoOrders.jsx` | `client/src/MongoOrders.css`, API `client/src/mongoApi.js` |
+| Экран входа и переключение БД | `client/src/App.jsx` | `client/src/api.js`, `Orders.jsx`, `MongoOrders.jsx` |
+
+Для любого поля заказа проследите цепочку целиком: **UI state → подготовка payload → клиентская API-функция → route → controller → валидация модели → БД → ответ API → обновление React state → отображение**. Для Mongo-поля это `MongoOrders.jsx → mongoApi.js → server-mongo.js → mongo/routes → mongo/controllers → mongo/models/Order.js`; для PostgreSQL-поля — `Orders.jsx → api.js → server.js → routes/orderRoutes.js → controllers/orderController.js → models/order.js + migration`.
+
+## 13. Обновлённые ограничения и неиспользуемые части
+
+- Mongo API доступен отдельно на порту `3001`; PostgreSQL/auth API — на `3000`. Клиент Mongo обращается по фиксированному localhost URL, поэтому для другого хоста/контейнера адрес нужно вынести в настройку и согласованно изменить конфигурацию.
+- Mongo-маршруты не проверяют авторизацию. Frontend показывает Mongo-переключатель только администратору, но прямые HTTP-запросы к серверу этим не блокируются.
+- В `mongoApi.js` объявлен PATCH helper количества товара, но он не подключён к интерфейсу. Сам PATCH не пересчитывает `totalPrice`.
+- Mongo `totalPrice` передаётся из браузера. Backend schema не проверяет арифметическое соответствие суммы товарам.
+- В корневом `package.json` установлен `socket.io`, а в клиентском — `socket.io-client`, но описанный текущий код приложения не создаёт Socket.IO server/client и не использует события в компонентах. Не считайте realtime-обновления реализованными.
+- В проекте не обнаружены скрипты тестирования в `package.json`; frontend lint/build доступны, backend test script отсутствует.
+- PostgreSQL-форма не включает `deliveryComment` и create-обработчик его не сохраняет; Mongo-форма это поле поддерживает.
+- Регистрация создаёт пользователя `user`; административную роль нужно выдавать отдельно. Список PostgreSQL-заказов защищён middleware, другие PostgreSQL CRUD маршруты сейчас открыты.
+- `express.json()` подключён дважды в `server.js`; Mongo-сервер подключает его один раз.
+
+При изменении backend API обновляйте этот справочник вместе с контрактом запроса/ответа и соответствующим клиентом. Если добавляется новая БД или новый сервер, обновите дерево, команды запуска и сквозную карту функций, чтобы следующий разработчик не перепутал два независимых потока.

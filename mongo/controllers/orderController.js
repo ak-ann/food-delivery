@@ -49,6 +49,18 @@ const createOrder = async (req, res) => {
     try {
         const order = await Order.create(req.body);
 
+        // Отправка WebSocket-уведомления
+        const io = req.app.get("io");
+
+        if (io) {
+            io.to("mongo-orders").emit("order notification", {
+                action: "created",
+                orderId: order._id.toString(),
+                message: `Создан новый заказ №${order._id}`,
+                timestamp: new Date()
+            });
+        }
+
         res.status(201).json({
             message: "Заказ успешно создан",
             order
@@ -61,7 +73,7 @@ const createOrder = async (req, res) => {
     }
 };
 
-// Изменение заказа
+// Обновление заказа
 const updateOrder = async (req, res) => {
     try {
         const { id } = req.params;
@@ -84,6 +96,18 @@ const updateOrder = async (req, res) => {
         if (!order) {
             return res.status(404).json({
                 message: "Заказ не найден"
+            });
+        }
+
+        // Отправка WebSocket-уведомления
+        const io = req.app.get("io");
+
+        if (io) {
+            io.to("mongo-orders").emit("order notification", {
+                action: "updated",
+                orderId: order._id.toString(),
+                message: `Заказ №${order._id} был изменён`,
+                timestamp: new Date()
             });
         }
 
@@ -118,6 +142,18 @@ const deleteOrder = async (req, res) => {
             });
         }
 
+        // Отправка WebSocket-уведомления
+        const io = req.app.get("io");
+
+        if (io) {
+            io.to("mongo-orders").emit("order notification", {
+                action: "deleted",
+                orderId: order._id.toString(),
+                message: `Заказ №${order._id} был удалён`,
+                timestamp: new Date()
+            });
+        }
+
         res.status(200).json({
             message: "Заказ успешно удалён",
             order
@@ -130,14 +166,16 @@ const deleteOrder = async (req, res) => {
     }
 };
 
-// Изменение количества товара внутри заказа
+// Изменение количества товара в заказе
 const updateOrderItem = async (req, res) => {
     try {
         const { id, itemId } = req.params;
         const { quantity } = req.body;
 
-        if (!mongoose.isValidObjectId(id) ||
-            !mongoose.isValidObjectId(itemId)) {
+        if (
+            !mongoose.isValidObjectId(id) ||
+            !mongoose.isValidObjectId(itemId)
+        ) {
             return res.status(400).json({
                 message: "Некорректный ID заказа или товара"
             });
@@ -168,6 +206,18 @@ const updateOrderItem = async (req, res) => {
         if (!order) {
             return res.status(404).json({
                 message: "Заказ или товар не найден"
+            });
+        }
+
+        // Отправка WebSocket-уведомления
+        const io = req.app.get("io");
+
+        if (io) {
+            io.to("mongo-orders").emit("order notification", {
+                action: "updated",
+                orderId: order._id.toString(),
+                message: `Изменено количество товара в заказе №${order._id}`,
+                timestamp: new Date()
             });
         }
 

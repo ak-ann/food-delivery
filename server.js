@@ -1,31 +1,43 @@
-require('dotenv').config();
 
 const express = require('express');
-
+const http = require('http');
 const cors = require('cors');
 
+require('dotenv').config();
+
+const initPostgresSocket = require('./sockets/postgresSocket');
+
+const orderRoutes = require('./routes/orderRoutes');
+const authRoutes = require('./routes/auth');
+
+// Создание Express-приложения
 const app = express();
+
+// Подключение middleware
 app.use(cors());
 app.use(express.json());
 
-const PORT = 3000;
+// Создание HTTP-сервера
+const server = http.createServer(app);
 
-const orderRoutes = require('./routes/orderRoutes');
+// Подключение Socket.IO
+const io = initPostgresSocket(server);
 
-const authRoutes = require('./routes/auth');
+// Сохранение Socket.IO для использования в контроллерах
+app.set('io', io);
 
-app.use(express.json());
-
+// Подключение маршрутов
 app.use('/orders', orderRoutes);
-
 app.use('/auth', authRoutes);
 
+// Обработка несуществующих маршрутов
 app.use((req, res) => {
     res.status(404).json({
         error: 'Маршрут не найден'
     });
 });
 
+// Обработка ошибок
 app.use((err, req, res, next) => {
     console.error(err.stack);
 
@@ -34,6 +46,8 @@ app.use((err, req, res, next) => {
     });
 });
 
-app.listen(PORT, () => {
+const PORT = 3000;
+
+server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
 });

@@ -1,4 +1,6 @@
 
+const http = require('http');
+const initMongoSocket = require('./mongo/sockets/mongoSocket');
 require("dotenv").config();
 
 const express = require("express");
@@ -8,6 +10,12 @@ const connectDB = require("./mongo/config/db");
 const orderRoutes = require("./mongo/routes/orderRoutes");
 
 const app = express();
+
+const server = http.createServer(app);
+
+const io = initMongoSocket(server);
+
+app.set('io', io);
 
 const PORT = 3001;
 

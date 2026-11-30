@@ -86,6 +86,15 @@ exports.createOrder = async (req, res) => {
             status: status || 'В обработке'
         });
 
+        const io = req.app.get('io');
+
+        io.to('postgres-orders').emit('order notification', {
+            action: 'created',
+            orderId: newOrder.id,
+            message: `Создан новый заказ №${newOrder.id}`,
+            timestamp: new Date()
+        });
+
         res.status(201).json(newOrder);
     } catch (error) {
         console.error(error);
@@ -159,6 +168,15 @@ exports.updateOrder = async (req, res) => {
             status
         });
 
+        const io = req.app.get('io');
+
+        io.to('postgres-orders').emit('order notification', {
+            action: 'updated',
+            orderId: order.id,
+            message: `Заказ №${order.id} был изменён`,
+            timestamp: new Date()
+        });
+
         res.status(200).json(order);
     } catch (error) {
         console.error(error);
@@ -182,6 +200,15 @@ exports.deleteOrder = async (req, res) => {
         }
 
         await order.destroy();
+
+        const io = req.app.get('io');
+
+        io.to('postgres-orders').emit('order notification', {
+            action: 'deleted',
+            orderId: order.id,
+            message: `Заказ №${order.id} был удалён`,
+            timestamp: new Date()
+        });
 
         res.status(200).json({
             message: 'Заказ успешно удалён',

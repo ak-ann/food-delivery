@@ -1,4 +1,4 @@
-
+import Notifications from './Notifications';
 import { useEffect, useState } from 'react';
 import Orders from './Orders';
 import MongoOrders from './MongoOrders';
@@ -152,11 +152,15 @@ function App() {
           </div>
         </div>
 
-        {showOrders && (
-          database === 'postgres'
-            ? <Orders />
-            : <MongoOrders />
-        )}
+        <>
+            <Notifications database={database} />
+
+            {showOrders && (
+                database === 'postgres'
+                    ? <Orders />
+                    : <MongoOrders />
+            )}
+        </>
       </>
     );
   }
