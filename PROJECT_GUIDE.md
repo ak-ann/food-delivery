@@ -10,6 +10,7 @@ Food Delivery — веб-приложение для управления зак
 - **Сервер PostgreSQL:** Node.js, Express 5 в `server.js`. Предоставляет API авторизации и заказов.
 - **Сервер MongoDB:** отдельный Express-сервер в `server-mongo.js`, слушает порт `3001` и подключается через Mongoose.
 - **Хранилище:** PostgreSQL через Sequelize 6 и MongoDB через Mongoose. Это разные базы с отдельными моделями, маршрутами и серверами; записи не синхронизируются между ними.
+- **Realtime:** оба сервера создают Socket.IO на своём HTTP server. Администраторы в комнате соответствующей базы получают уведомления при изменениях заказов и события присутствия других администраторов.
 - **Авторизация:** пароль хранится в виде bcrypt-хеша; после входа клиент получает JWT и сохраняет его в `localStorage`.
 
 Основной путь запроса:
@@ -23,6 +24,8 @@ React-компонент
   -> Sequelize model -> PostgreSQL
      либо
   -> Mongoose model -> MongoDB
+  -> controller публикует Socket.IO event после CRUD
+  -> Notifications.jsx обновляет историю и всплывающие уведомления
 ```
 
 ## 2. Структура репозитория
@@ -48,6 +51,8 @@ food-delivery/
 ├── routes/
 │   ├── auth.js               # регистрация, вход, профиль
 │   └── orderRoutes.js        # HTTP-маршруты заказов
+├── sockets/
+│   └── postgresSocket.js     # Socket.IO для PostgreSQL
 ├── seeders/
 │   └── 20260921210032-demo-orders.js
 ├── server-mongo.js           # отдельный API MongoDB, порт 3001
@@ -55,8 +60,10 @@ food-delivery/
 │   ├── config/db.js          # подключение Mongoose по MONGO_URI
 │   ├── models/Order.js       # схема Mongo-заказа и вложенных товаров
 │   ├── routes/orderRoutes.js # маршруты /mongo/orders
-│   └── controllers/
-│       └── orderController.js # Mongo CRUD и изменение количества товара
+│   ├── controllers/
+│   │   └── orderController.js # Mongo CRUD и изменение количества товара
+│   └── sockets/
+│       └── mongoSocket.js    # Socket.IO для MongoDB
 └── client/
     ├── package.json          # зависимости и команды frontend
     ├── vite.config.js
@@ -66,11 +73,14 @@ food-delivery/
         ├── App.jsx           # вход/регистрация и выбор БД
         ├── Orders.jsx        # список и форма заказов PostgreSQL
         ├── MongoOrders.jsx   # список и форма заказов MongoDB
+        ├── Notifications.jsx # realtime-подписка и UI уведомлений
+        ├── socket.js         # Socket.IO client factory для обоих серверов
         ├── api.js            # HTTP-функции PostgreSQL/auth
         ├── mongoApi.js       # HTTP-функции MongoDB
         ├── index.css
         ├── App.css
         ├── Orders.css
+        ├── notification.css
         └── MongoOrders.css
 ```
 
@@ -79,6 +89,7 @@ food-delivery/
 ## 3. Запуск и конфигурация
 
 Для разработки PostgreSQL API, MongoDB API и клиент запускаются отдельно. Если тестируется только один вариант хранения заказов, нужен только соответствующий API; авторизация и PostgreSQL-часть используют сервер на 3000.
+Socket.IO запускается вместе со своим backend на тех же портах — отдельных команд запуска Socket.IO нет.
 
 ```powershell
 # Терминал 1, из корня: API PostgreSQL и авторизация, порт 3000
@@ -597,7 +608,95 @@ const totalPrice = form.items.reduce(
 
 `MongoOrders.css` отвечает только за внешний вид Mongo-экрана: сетку полей/карточек, кнопки, статусы и responsive-поведение. В нём нет бизнес-логики.
 
-## 12. Сквозная карта функций: где менять код
+## 12. Realtime: Socket.IO и уведомления
+
+Socket.IO добавлен поверх обычного HTTP API; он не заменяет CRUD-запросы Axios и не хранит данные. HTTP создаёт/читает/обновляет/удаляет заказ, а Socket.IO сообщает другим подключённым администраторам, что изменение произошло. Для PostgreSQL и MongoDB создаются отдельные Socket.IO servers и отдельные комнаты.
+
+### Инициализация на backend
+
+Оба backend создают Node HTTP server из Express app и прикрепляют к нему Socket.IO до вызова `listen()`:
+
+```js
+const server = http.createServer(app);
+const io = initPostgresSocket(server); // либо initMongoSocket(server)
+app.set('io', io);
+server.listen(PORT);
+```
+
+Это находится в `server.js` и `server-mongo.js` соответственно. `app.set('io', io)` сохраняет экземпляр в Express app; HTTP-контроллер получает его через `req.app.get('io')`, чтобы отправить событие после успешного изменения БД.
+
+`sockets/postgresSocket.js` экспортирует `initPostgresSocket(server)`, а `mongo/sockets/mongoSocket.js` — `initMongoSocket(server)`. Каждая функция:
+
+1. Создаёт Socket.IO `Server` на переданном HTTP server.
+2. Разрешает Socket.IO CORS origin `http://localhost:5173` и методы handshake `GET`/`POST`.
+3. Регистрирует `io.use(...)` middleware авторизации соединения.
+4. При подключении слушает `join room`, `leave room`, `disconnecting` и `disconnect`.
+5. Возвращает экземпляр `io` вызывающему `server*.js`.
+
+Socket middleware читает JWT из `socket.handshake.auth.token`, проверяет подпись `JWT_SECRET` через `jwt.verify` и требует `user.role === 'admin'`. Успешный payload сохраняется в `socket.user`. Отсутствующий токен или не-admin отклоняется через `next(new Error(...))`; истёкший/невалидный токен также отклоняется. Это отдельная проверка от Express middleware: Socket соединение не проходит через `middleware/auth.js`.
+
+Комната ограничена на сервере проверкой точного имени:
+
+| Backend | Разрешённая Socket.IO room |
+|---|---|
+| PostgreSQL | `postgres-orders` |
+| MongoDB | `mongo-orders` |
+
+Клиент не может через `join room` присоединиться к произвольной комнате: обработчик игнорирует все имена, кроме соответствующей серверу комнаты. После входа в комнату сервер извещает **других** участников этой комнаты через `socket.to(room).emit('user presence', ...)`; сам подключившийся не получает собственное событие присутствия.
+
+### События заказов от HTTP-контроллеров
+
+PostgreSQL-события отправляет `controllers/orderController.js`. Mongo-события отправляет `mongo/controllers/orderController.js`. Во всех случаях сначала операция Sequelize/Mongoose завершается успешно, затем вызывается `io.to(room).emit(...)`; следовательно, уведомление сообщает о состоявшемся изменении, а не инициирует его.
+
+Имя события — `order notification`. Payload содержит:
+
+```js
+{
+  action: 'created' | 'updated' | 'deleted',
+  orderId: 123, // PostgreSQL integer; Mongo ObjectId передаётся строкой
+  message: 'Человекочитаемое описание изменения',
+  timestamp: new Date()
+}
+```
+
+Для Mongo `updateOrderItem` также публикует `action: 'updated'` и сообщение об изменении количества позиции. Запросы чтения не создают уведомлений. Если обработчик завершился ошибкой до успешной записи, событие об изменении не отправляется.
+
+Текущая небольшая разница реализаций: PostgreSQL controller ожидает, что `req.app.get('io')` уже настроен, и вызывает `io.to(...)` без проверки. Mongo controller проверяет `if (io)` перед emit.
+
+### Клиентское соединение и поток событий
+
+`client/src/socket.js` экспортирует `createSocket(database, token)`. Он выбирает адрес `http://localhost:3000` для `postgres` либо `http://localhost:3001` для `mongo` и создаёт `socket.io-client` с `autoConnect: false`, JWT в `auth.token`, включённым reconnect и максимум пятью попытками с интервалом 1000 мс. Эта функция создаёт объект, но сама соединение не открывает.
+
+`App.jsx` всегда отображает `<Notifications database={database} />` внутри admin-ветки, вне условного блока `showOrders`. Поэтому отключение списка заказов не останавливает realtime-подписку. При смене вкладки меняется prop `database`, и effect компонента Notifications очищает старый socket и соединяет новый backend.
+
+`client/src/Notifications.jsx` выполняет подписку в `useEffect([database])`:
+
+1. Читает токен из `localStorage`; без токена выставляет `Нет авторизации` и не подключается.
+2. Выбирает room `postgres-orders` или `mongo-orders`.
+3. Создаёт socket функцией `createSocket`.
+4. Назначает обработчики `connect`, `connect_error`, `disconnect`, `order notification`, `user presence`.
+5. Вызывает `socket.connect()`.
+6. После события `connect` выставляет статус `Подключено` и отправляет `socket.emit('join room', room)`.
+7. В cleanup отправляет `leave room`, снимает listeners, отключает socket и очищает таймеры toast.
+
+Состояния индикатора: `Подключение`, `Подключено`, `Нет соединения`, `Отключено`; CSS-класс индикатора вычисляется из текущего текста статуса. `connect_error` обновляет статус соединения, но подробная ошибка не выводится в интерфейс.
+
+`addNotification(data)` нормализует payload: генерирует локальный id, подставляет тип/сообщение/время по умолчанию, помещает событие в начало истории и ограничивает историю 10 последними событиями. Одновременно добавляет toast (не более 4 на экране), который автоматически удаляется через 5 секунд. `handlePresence` преобразует событие присутствия в уведомление типа `presence`; наличие email/connected в серверном payload в отображаемую запись не переносится — выводится его `message`.
+
+Вспомогательные функции UI:
+
+- `formatTime(value)` безопасно преобразует время в локальное `ru-RU` отображение `HH:mm`; пустое или невалидное время даёт пустую строку.
+- `getNotificationType(action)` выбирает заголовок, значок и CSS-класс для created, updated, deleted, presence и неизвестного типа.
+- `dismissToast(id)` закрывает одну всплывающую карточку.
+- `clearNotifications()` очищает локальную историю, не удаляя события на сервере и не влияя на БД.
+
+История и toast существуют только в React state текущей вкладки браузера; после перезагрузки страницы история не восстанавливается. При смене `database` эффект пересоздаёт socket, но компонент Notifications остаётся смонтированным и `notifications` state не сбрасывается: история может содержать события из обеих БД, пока подключение слушает только текущую.
+
+`client/src/notification.css` оформляет ленту, счётчик, статус соединения, типы событий, пустое состояние и toast-контейнер; бизнес-логики в этом файле нет.
+
+Важно: Socket auth ограничивает только подключение к Socket.IO. HTTP-маршруты Mongo и часть PostgreSQL CRUD всё ещё не используют auth middleware; защищённая Socket-комната не делает эти HTTP endpoints защищёнными. Кроме того, адреса Socket серверов и разрешённый origin сейчас указаны как localhost, поэтому их нужно согласованно конфигурировать при публикации приложения не на localhost.
+
+## 13. Сквозная карта функций: где менять код
 
 | Что требуется изменить | Начинать с файла | Где продолжить поток |
 |---|---|---|
@@ -617,16 +716,21 @@ const totalPrice = form.items.reduce(
 | Форму и карточки PostgreSQL | `client/src/Orders.jsx` | `client/src/Orders.css`, API `client/src/api.js` |
 | Форму/позиции/карточки Mongo | `client/src/MongoOrders.jsx` | `client/src/MongoOrders.css`, API `client/src/mongoApi.js` |
 | Экран входа и переключение БД | `client/src/App.jsx` | `client/src/api.js`, `Orders.jsx`, `MongoOrders.jsx` |
+| Авторизацию realtime-соединения PostgreSQL | `sockets/postgresSocket.js` | JWT, admin-role check, room и presence events |
+| Авторизацию realtime-соединения MongoDB | `mongo/sockets/mongoSocket.js` | JWT, admin-role check, room и presence events |
+| Генерацию realtime-событий при CRUD | соответствующий backend controller заказов | `req.app.get('io')`, room name и event payload |
+| Подключение/переподключение Socket.IO в браузере | `client/src/socket.js` | socket server URL и auth options |
+| Ленту уведомлений, toast и соединение | `client/src/Notifications.jsx` | event handlers, state, timers, `notification.css` |
 
 Для любого поля заказа проследите цепочку целиком: **UI state → подготовка payload → клиентская API-функция → route → controller → валидация модели → БД → ответ API → обновление React state → отображение**. Для Mongo-поля это `MongoOrders.jsx → mongoApi.js → server-mongo.js → mongo/routes → mongo/controllers → mongo/models/Order.js`; для PostgreSQL-поля — `Orders.jsx → api.js → server.js → routes/orderRoutes.js → controllers/orderController.js → models/order.js + migration`.
 
-## 13. Обновлённые ограничения и неиспользуемые части
+## 14. Обновлённые ограничения и неиспользуемые части
 
 - Mongo API доступен отдельно на порту `3001`; PostgreSQL/auth API — на `3000`. Клиент Mongo обращается по фиксированному localhost URL, поэтому для другого хоста/контейнера адрес нужно вынести в настройку и согласованно изменить конфигурацию.
 - Mongo-маршруты не проверяют авторизацию. Frontend показывает Mongo-переключатель только администратору, но прямые HTTP-запросы к серверу этим не блокируются.
 - В `mongoApi.js` объявлен PATCH helper количества товара, но он не подключён к интерфейсу. Сам PATCH не пересчитывает `totalPrice`.
 - Mongo `totalPrice` передаётся из браузера. Backend schema не проверяет арифметическое соответствие суммы товарам.
-- В корневом `package.json` установлен `socket.io`, а в клиентском — `socket.io-client`, но описанный текущий код приложения не создаёт Socket.IO server/client и не использует события в компонентах. Не считайте realtime-обновления реализованными.
+- Socket.IO используется для уведомлений о событиях заказов и присутствии администраторов; при этом уведомления не обновляют автоматически содержимое списка заказов — `Orders`/`MongoOrders` не подписаны на эти события для повторной загрузки данных.
 - В проекте не обнаружены скрипты тестирования в `package.json`; frontend lint/build доступны, backend test script отсутствует.
 - PostgreSQL-форма не включает `deliveryComment` и create-обработчик его не сохраняет; Mongo-форма это поле поддерживает.
 - Регистрация создаёт пользователя `user`; административную роль нужно выдавать отдельно. Список PostgreSQL-заказов защищён middleware, другие PostgreSQL CRUD маршруты сейчас открыты.
