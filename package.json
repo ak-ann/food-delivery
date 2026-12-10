@@ -1,11 +1,18 @@
 {
   "name": "food-delivery",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Food Delivery — панель управления заказами (PostgreSQL + MongoDB API, React-клиент)",
+  "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "start:mongo": "node server-mongo.js",
+    "dev:mongo": "nodemon server-mongo.js",
+    "migrate": "sequelize-cli db:migrate",
+    "seed": "sequelize-cli db:seed:all",
+    "seed:mongo": "node scripts/seed-mongo.js",
+    "create-admin": "node scripts/create-admin.js",
+    "list-users": "node scripts/list-users.js"
   },
   "keywords": [],
   "author": "",

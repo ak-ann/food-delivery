@@ -8,6 +8,9 @@ const cors = require("cors");
 
 const connectDB = require("./mongo/config/db");
 const orderRoutes = require("./mongo/routes/orderRoutes");
+const restaurantRoutes = require("./mongo/routes/restaurantRoutes");
+const courierRoutes = require("./mongo/routes/courierRoutes");
+const { getAllowedOrigins } = require("./config/allowedOrigins");
 
 const app = express();
 
@@ -17,14 +20,19 @@ const io = initMongoSocket(server);
 
 app.set('io', io);
 
-const PORT = 3001;
+const PORT = Number(process.env.MONGO_PORT || process.env.PORT) || 3001;
 
 // Middleware
-app.use(cors());
+app.use(cors({
+    origin: getAllowedOrigins(),
+    credentials: true
+}));
 app.use(express.json());
 
 // Маршруты MongoDB
 app.use("/mongo/orders", orderRoutes);
+app.use("/mongo/restaurants", restaurantRoutes);
+app.use("/mongo/couriers", courierRoutes);
 
 // Проверочный маршрут
 app.get("/", (req, res) => {

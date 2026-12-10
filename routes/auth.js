@@ -18,8 +18,22 @@ router.post('/register', async (req, res) => {
             });
         }
 
+        const normalizedEmail = String(email).trim().toLowerCase();
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            return res.status(400).json({
+                error: 'Укажите корректный email'
+            });
+        }
+
+        if (String(password).length < 6) {
+            return res.status(400).json({
+                error: 'Пароль должен содержать минимум 6 символов'
+            });
+        }
+
         const existingUser = await User.findOne({
-            where: { email }
+            where: { email: normalizedEmail }
         });
 
         if (existingUser) {
@@ -30,10 +44,14 @@ router.post('/register', async (req, res) => {
 
         const passwordHash = await bcrypt.hash(password, 10);
 
+        // Первый зарегистрированный пользователь становится администратором,
+        // чтобы панель заказов была доступна сразу после развёртывания
+        const usersCount = await User.count();
+
         const user = await User.create({
-            email,
+            email: normalizedEmail,
             passwordHash,
-            role: 'user'
+            role: usersCount === 0 ? 'admin' : 'user'
         });
 
         res.status(201).json({
@@ -64,7 +82,7 @@ router.post('/login', async (req, res) => {
         }
 
         const user = await User.findOne({
-            where: { email }
+            where: { email: String(email).trim().toLowerCase() }
         });
 
         if (!user) {
@@ -92,13 +110,18 @@ router.post('/login', async (req, res) => {
             },
             process.env.JWT_SECRET,
             {
-                expiresIn: '1h'
+                expiresIn: process.env.JWT_EXPIRES_IN || '8h'
             }
         );
 
         res.json({
             message: 'Вход выполнен успешно',
-            token
+            token,
+            user: {
+                id: user.id,
+                email: user.email,
+                role: user.role
+            }
         });
 
     } catch (error) {

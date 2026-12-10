@@ -1,260 +1,290 @@
-
 import { useEffect, useRef, useState } from 'react';
+import Icon from './components/Icon';
 import { createSocket } from './socket';
+import { formatTime } from './lib/format';
 import './notification.css';
 
-function formatTime(value) {
-  if (!value) return '';
-  const date = new Date(value);
+const TYPE_META = {
+    created: { title: 'Новый заказ', icon: 'plus', tone: 'created' },
+    updated: { title: 'Заказ обновлён', icon: 'edit', tone: 'updated' },
+    deleted: { title: 'Заказ удалён', icon: 'trash', tone: 'deleted' },
+    presence: { title: 'Активность', icon: 'users', tone: 'presence' },
+    default: { title: 'Уведомление', icon: 'bell', tone: 'default' }
+};
 
-  if (Number.isNaN(date.getTime())) return '';
+function Notifications({ database, open, onClose, onUnread }) {
+    const [notifications, setNotifications] = useState([]);
+    const [toasts, setToasts] = useState([]);
 
-  return date.toLocaleTimeString('ru-RU', {
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
+    const openRef = useRef(open);
+    const onUnreadRef = useRef(onUnread);
+    const timers = useRef([]);
 
-function getNotificationType(action) {
-  switch (action) {
-    case 'created':
-      return {
-        title: 'Новый заказ',
-        icon: '+',
-        className: 'created'
-      };
-    case 'updated':
-      return {
-        title: 'Заказ обновлён',
-        icon: '↻',
-        className: 'updated'
-      };
-    case 'deleted':
-      return {
-        title: 'Заказ удалён',
-        icon: '×',
-        className: 'deleted'
-      };
-    case 'presence':
-      return {
-        title: 'Активность',
-        icon: '•',
-        className: 'presence'
-      };
-    default:
-      return {
-        title: 'Уведомление',
-        icon: '!',
-        className: 'default'
-      };
-  }
-}
+    useEffect(() => {
+        openRef.current = open;
+    }, [open]);
 
-function Notifications({ database }) {
-  const [notifications, setNotifications] = useState([]);
-  const [toasts, setToasts] = useState([]);
-  const [connectionStatus, setConnectionStatus] = useState('Подключение');
-  const timers = useRef([]);
+    useEffect(() => {
+        onUnreadRef.current = onUnread;
+    }, [onUnread]);
 
-  useEffect(() => {
-    const token = localStorage.getItem('token');
+    useEffect(() => {
+        if (!open) {
+            return undefined;
+        }
 
-    if (!token) {
-      setConnectionStatus('Нет авторизации');
-      return;
-    }
+        const previousOverflow = document.body.style.overflow;
 
-    const room =
-      database === 'postgres' ? 'postgres-orders' : 'mongo-orders';
+        document.body.style.overflow = 'hidden';
 
-    const socket = createSocket(database, token);
+        function onKeyDown(event) {
+            if (event.key === 'Escape') {
+                onClose();
+            }
+        }
 
-    function addNotification(data) {
-      const notification = {
-        id: `${Date.now()}-${Math.random()}`,
-        action: data.action || 'default',
-        message: data.message || 'Произошло событие',
-        orderId: data.orderId,
-        timestamp: data.timestamp || new Date()
-      };
+        window.addEventListener('keydown', onKeyDown);
 
-      setNotifications(previous =>
-        [notification, ...previous].slice(0, 10)
-      );
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            window.removeEventListener('keydown', onKeyDown);
+        };
+    }, [open, onClose]);
 
-      setToasts(previous =>
-        [notification, ...previous].slice(0, 4)
-      );
+    useEffect(() => {
+        const token = localStorage.getItem('token');
 
-      const timer = setTimeout(() => {
-        setToasts(previous =>
-          previous.filter(item => item.id !== notification.id)
-        );
-      }, 5000);
+        if (!token) {
+            return undefined;
+        }
 
-      timers.current.push(timer);
-    }
+        const room =
+            database === 'postgres' ? 'postgres-orders' : 'mongo-orders';
+        const socket = createSocket(database, token);
 
-    function handleConnect() {
-      setConnectionStatus('Подключено');
-      socket.emit('join room', room);
-    }
+        function addNotification(data) {
+            const notification = {
+                id: `${Date.now()}-${Math.random()}`,
+                action: data.action || 'default',
+                message: data.message || 'Произошло событие',
+                orderId: data.orderId,
+                timestamp: data.timestamp || new Date()
+            };
 
-    function handleConnectError() {
-      setConnectionStatus('Нет соединения');
-    }
+            setNotifications((previous) =>
+                [notification, ...previous].slice(0, 30)
+            );
 
-    function handleDisconnect() {
-      setConnectionStatus('Отключено');
-    }
+            setToasts((previous) =>
+                [notification, ...previous].slice(0, 4)
+            );
 
-    function handleOrderNotification(data) {
-      addNotification(data);
-    }
+            if (!openRef.current && onUnreadRef.current) {
+                onUnreadRef.current();
+            }
 
-    function handlePresence(data) {
-      addNotification({
-        action: 'presence',
-        message: data.message,
-        timestamp: new Date()
-      });
-    }
+            if (data.action !== 'presence') {
+                window.dispatchEvent(
+                    new CustomEvent('orders:changed', {
+                        detail: { database }
+                    })
+                );
+            }
 
-    socket.on('connect', handleConnect);
-    socket.on('connect_error', handleConnectError);
-    socket.on('disconnect', handleDisconnect);
-    socket.on('order notification', handleOrderNotification);
-    socket.on('user presence', handlePresence);
+            const timer = setTimeout(() => {
+                setToasts((previous) =>
+                    previous.filter((item) => item.id !== notification.id)
+                );
+            }, 5200);
 
-    socket.connect();
+            timers.current.push(timer);
+        }
 
-    return () => {
-      socket.emit('leave room', room);
-      socket.removeAllListeners();
-      socket.disconnect();
+        function handleConnect() {
+            socket.emit('join room', room);
+        }
 
-      timers.current.forEach(clearTimeout);
-      timers.current = [];
-    };
-  }, [database]);
-
-  function dismissToast(id) {
-    setToasts(previous => previous.filter(item => item.id !== id));
-  }
-
-  function clearNotifications() {
-    setNotifications([]);
-  }
-
-  const statusClass =
-    connectionStatus === 'Подключено'
-      ? 'is-connected'
-      : connectionStatus === 'Подключение'
-        ? 'is-connecting'
-        : 'is-disconnected';
-
-  return (
-    <>
-      <div className="toast-container">
-        {toasts.map(notification => {
-          const type = getNotificationType(notification.action);
-
-          return (
-            <div
-              className={`toast-notification ${type.className}`}
-              key={notification.id}
-            >
-              <div className="toast-icon">{type.icon}</div>
-
-              <div className="toast-content">
-                <div className="toast-heading">
-                  <strong>{type.title}</strong>
-                  <span>{formatTime(notification.timestamp)}</span>
-                </div>
-
-                <p>{notification.message}</p>
-              </div>
-
-              <button
-                className="toast-close"
-                onClick={() => dismissToast(notification.id)}
-                aria-label="Закрыть уведомление"
-              >
-                ×
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      <section className="notification-panel">
-        <div className="notification-panel-header">
-          <div>
-            <div className="notification-eyebrow">ЦЕНТР СОБЫТИЙ</div>
-            <div className="notification-heading">
-              <h2>Уведомления</h2>
-              <span className="notification-counter">
-                {notifications.length}
-              </span>
-            </div>
-            <p className="notification-description">
-              Последние события и изменения заказов
-            </p>
-          </div>
-
-          <div className={`connection-indicator ${statusClass}`}>
-            <span className="connection-dot"></span>
-            {connectionStatus}
-          </div>
-        </div>
-
-        <div className="notification-feed">
-          {notifications.length === 0 ? (
-            <div className="notification-empty">
-              <div className="notification-empty-icon">⌁</div>
-              <strong>Пока нет событий</strong>
-              <span>
-                Здесь появятся уведомления о новых, изменённых и удалённых заказах
-              </span>
-            </div>
-          ) : (
-            notifications.map(notification => {
-              const type = getNotificationType(notification.action);
-
-              return (
-                <div
-                  className="notification-row"
-                  key={notification.id}
-                >
-                  <div className={`feed-icon ${type.className}`}>
-                    {type.icon}
-                  </div>
-
-                  <div className="feed-content">
-                    <strong>{type.title}</strong>
-                    <p>{notification.message}</p>
-                  </div>
-
-                  <time className="feed-time">
-                    {formatTime(notification.timestamp)}
-                  </time>
-                </div>
-              );
+        socket.on('connect', handleConnect);
+        socket.on('order notification', addNotification);
+        socket.on('user presence', (data) =>
+            addNotification({
+                action: 'presence',
+                message: data.message,
+                timestamp: new Date()
             })
-          )}
-        </div>
+        );
 
-        {notifications.length > 0 && (
-          <div className="notification-footer">
-            <span>Показаны последние {notifications.length} событий</span>
-            <button onClick={clearNotifications}>
-              Очистить историю
-            </button>
-          </div>
-        )}
-      </section>
-    </>
-  );
+        socket.connect();
+
+        return () => {
+            socket.emit('leave room', room);
+            socket.removeAllListeners();
+            socket.disconnect();
+
+            timers.current.forEach(clearTimeout);
+            timers.current = [];
+        };
+    }, [database]);
+
+    function dismissToast(id) {
+        setToasts((previous) =>
+            previous.filter((item) => item.id !== id)
+        );
+    }
+
+    function clearNotifications() {
+        setNotifications([]);
+    }
+
+    return (
+        <>
+            <div className="toast-container" aria-live="polite">
+                {toasts.map((notification) => {
+                    const meta =
+                        TYPE_META[notification.action] || TYPE_META.default;
+
+                    return (
+                        <div
+                            className={`toast-notification ${meta.tone}`}
+                            key={notification.id}
+                        >
+                            <span className="toast-icon">
+                                <Icon name={meta.icon} size={18} />
+                            </span>
+
+                            <div className="toast-content">
+                                <div className="toast-heading">
+                                    <strong>{meta.title}</strong>
+                                    <span>
+                                        {formatTime(notification.timestamp)}
+                                    </span>
+                                </div>
+                                <p>{notification.message}</p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="toast-close"
+                                onClick={() => dismissToast(notification.id)}
+                                aria-label="Закрыть уведомление"
+                            >
+                                <Icon name="close" size={15} />
+                            </button>
+                        </div>
+                    );
+                })}
+            </div>
+
+            {open && (
+                <div
+                    className="notification-backdrop"
+                    role="presentation"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) {
+                            onClose();
+                        }
+                    }}
+                >
+                    <aside
+                        className="notification-drawer"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="notifications-title"
+                    >
+                        <header className="notification-drawer-head">
+                            <div>
+                                <span className="eyebrow">Центр событий</span>
+                                <div className="notification-heading">
+                                    <h2 id="notifications-title">
+                                        Уведомления
+                                    </h2>
+                                    <span className="notification-counter">
+                                        {notifications.length}
+                                    </span>
+                                </div>
+                                <p className="page-subtitle">
+                                    События по заказам
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="btn btn-ghost btn-icon"
+                                onClick={onClose}
+                                aria-label="Закрыть центр событий"
+                            >
+                                <Icon name="close" />
+                            </button>
+                        </header>
+
+                        <div className="notification-feed">
+                            {notifications.length === 0 ? (
+                                <div className="notification-empty">
+                                    <span className="notification-empty-icon">
+                                        <Icon name="bell" size={24} />
+                                    </span>
+                                    <strong>Пока нет событий</strong>
+                                    <span>
+                                        Здесь появятся уведомления о новых,
+                                        изменённых и удалённых заказах
+                                    </span>
+                                </div>
+                            ) : (
+                                notifications.map((notification) => {
+                                    const meta =
+                                        TYPE_META[notification.action] ||
+                                        TYPE_META.default;
+
+                                    return (
+                                        <div
+                                            className="notification-row"
+                                            key={notification.id}
+                                        >
+                                            <span
+                                                className={`feed-icon ${meta.tone}`}
+                                            >
+                                                <Icon
+                                                    name={meta.icon}
+                                                    size={17}
+                                                />
+                                            </span>
+
+                                            <div className="feed-content">
+                                                <strong>{meta.title}</strong>
+                                                <p>{notification.message}</p>
+                                            </div>
+
+                                            <time className="feed-time">
+                                                {formatTime(
+                                                    notification.timestamp
+                                                )}
+                                            </time>
+                                        </div>
+                                    );
+                                })
+                            )}
+                        </div>
+
+                        <footer className="notification-footer">
+                            <span>
+                                {notifications.length > 0
+                                    ? `Последние ${notifications.length} событий`
+                                    : 'Событий пока нет'}
+                            </span>
+                            {notifications.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={clearNotifications}
+                                >
+                                    Очистить историю
+                                </button>
+                            )}
+                        </footer>
+                    </aside>
+                </div>
+            )}
+        </>
+    );
 }
 
 export default Notifications;

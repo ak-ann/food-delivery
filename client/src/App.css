@@ -1,61 +1,578 @@
+/* ==========================================================================
+   Оболочка приложения: экран входа, шапка, навигация, мобильное меню
+   ========================================================================== */
 
-:root {
-    font-family: "DM Sans", Arial, sans-serif;
-    color: #292326;
-    background: #f8f6f6;
-}
-
-body {
-    margin: 0;
-    background: #f8f6f6;
-}
-
-button,
-input,
-select,
-textarea {
-    font: inherit;
-}
-
-.app-shell {
+.boot-screen {
     min-height: 100vh;
-    background: #f8f6f6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
 }
 
-.topbar {
-    min-height: 72px;
-    padding: 12px max(5%, 22px);
+.boot-logo,
+.brand-mark {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: linear-gradient(
+        140deg,
+        var(--accent) 0%,
+        var(--accent-strong) 100%
+    );
+    color: #fff;
+    font-size: 16px;
+    font-weight: 750;
+    letter-spacing: 0.02em;
+}
+
+.boot-logo {
+    width: 58px;
+    height: 58px;
+    font-size: 20px;
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.link-button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.link-button:hover {
+    text-decoration: underline;
+}
+
+/* ============================== Экран входа ============================= */
+
+.auth-page {
+    position: relative;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    background: #fff;
-    border-bottom: 1px solid #eae2e5;
+    justify-content: center;
+    min-height: 100vh;
+    padding: clamp(20px, 4vw, 48px);
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 14% 18%, var(--accent-soft), transparent 34%),
+        radial-gradient(circle at 86% 84%, var(--info-soft), transparent 32%),
+        var(--surface-muted);
 }
 
-.brand-icon {
-    border-radius: 10px;
-    background: #800020;
+.auth-glow {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    filter: blur(8px);
 }
 
-.topbar-label {
-    color: #8b6672;
-    font-size: 12px;
+.auth-glow--one {
+    top: -190px;
+    left: -140px;
+    width: 520px;
+    height: 520px;
+    background: radial-gradient(
+        circle,
+        rgba(180, 68, 63, 0.3),
+        transparent 66%
+    );
+}
+
+.auth-glow--two {
+    right: -160px;
+    bottom: -210px;
+    width: 560px;
+    height: 560px;
+    background: radial-gradient(
+        circle,
+        rgba(66, 133, 244, 0.22),
+        transparent 66%
+    );
+}
+
+.auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text);
+    font-size: 15px;
     font-weight: 650;
 }
 
-.page-content {
-    width: min(1240px, 90%);
-    margin: 0 auto;
+.auth-brand--card {
+    justify-content: center;
+    width: 100%;
 }
 
-@media (max-width: 650px) {
-    .topbar {
-        padding: 12px 4%;
-        flex-wrap: wrap;
+.auth-brand--card > span:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.auth-brand--card strong {
+    font-size: 16px;
+}
+
+.auth-brand--card small {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.auth-form-wrap {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    width: min(430px, 100%);
+}
+
+.auth-card {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow: hidden;
+    padding: clamp(24px, 4vw, 36px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+}
+
+.auth-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    background: linear-gradient(
+        90deg,
+        var(--accent),
+        #c97c2c 55%,
+        transparent
+    );
+}
+
+.auth-footnote {
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+.auth-card-head {
+    margin-bottom: 4px;
+}
+
+.auth-card .btn-primary {
+    margin-top: 4px;
+}
+
+.auth-switch {
+    text-align: center;
+    color: var(--text-soft);
+    font-size: 14px;
+}
+
+/* ================================= Шапка ================================ */
+
+.app-shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.app-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+}
+
+.app-header::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(
+        90deg,
+        var(--accent),
+        #c97c2c 45%,
+        transparent 85%
+    );
+    opacity: 0.85;
+}
+
+.app-header-inner {
+    min-height: var(--header-height);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    flex: none;
+}
+
+.brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+
+.brand-text strong {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.brand-text small {
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.db-switch {
+    flex: none;
+}
+
+.db-short {
+    display: none;
+}
+
+.header-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.header-nav button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 14px;
+    border: none;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-soft);
+    font-size: 14px;
+    font-weight: 600;
+    transition: background var(--transition), color var(--transition);
+}
+
+.header-nav button:hover {
+    background: var(--surface-sunken);
+    color: var(--text);
+}
+
+.header-nav button.is-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.bell {
+    position: relative;
+    font-size: 17px;
+}
+
+.bell.has-unread {
+    color: var(--accent);
+}
+
+.bell-badge {
+    position: absolute;
+    top: 4px;
+    right: 3px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.user-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 12px 5px 6px;
+    background: var(--surface-sunken);
+    border-radius: var(--radius-pill);
+}
+
+.user-chip-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    max-width: 170px;
+}
+
+.user-chip-text strong {
+    font-size: 13px;
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.user-chip-text small {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.burger {
+    display: none;
+    font-size: 18px;
+}
+
+.mobile-menu {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 12px;
+    padding-bottom: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.mobile-menu-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    background: var(--surface-sunken);
+    border-radius: var(--radius);
+}
+
+.mobile-menu-user span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mobile-menu-user strong {
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mobile-menu-user small {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* ============================ Основная область ========================== */
+
+.app-main {
+    flex: 1;
+    padding-top: clamp(20px, 3vw, 32px);
+    padding-bottom: clamp(32px, 5vw, 56px);
+}
+
+/* ============================ Нижняя навигация ========================== */
+
+.mobile-nav {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+}
+
+.mobile-nav button {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 8px 4px;
+    border: none;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.mobile-nav button .icon {
+    margin-bottom: 1px;
+}
+
+.mobile-nav button.is-active {
+    color: var(--accent);
+}
+
+.mobile-nav .dot {
+    position: absolute;
+    top: 6px;
+    right: calc(50% - 16px);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+/* =============================== Адаптив ================================ */
+
+@media (max-width: 1080px) {
+    .user-chip-text {
+        display: none;
     }
 
-    .page-content {
-        width: 92%;
+    .user-chip {
+        padding: 5px;
+    }
+
+    .header-nav button {
+        gap: 6px;
+        padding: 0 9px;
+        font-size: 13px;
+    }
+
+    .header-nav button .icon {
+        width: 15px;
+        height: 15px;
+    }
+
+    .db-switch button {
+        padding: 0 11px;
+    }
+}
+
+@media (max-width: 860px) {
+    .header-nav {
+        display: none;
+    }
+
+    .header-actions {
+        margin-left: auto;
+    }
+
+    .logout-desktop {
+        display: none;
+    }
+
+    .burger {
+        display: inline-flex;
+    }
+
+    .mobile-menu {
+        display: flex;
+    }
+
+    .mobile-nav {
+        display: flex;
+    }
+
+    .app-main {
+        padding-bottom: 88px;
+    }
+}
+
+@media (max-width: 560px) {
+    .brand-text {
+        display: none;
+    }
+
+    .db-full {
+        display: none;
+    }
+
+    .db-short {
+        display: inline;
+    }
+
+    .app-header-inner {
+        gap: 8px;
+    }
+
+    .segmented {
+        padding: 3px;
+    }
+
+    .segmented button {
+        min-height: 32px;
+        padding: 0 10px;
+    }
+
+    .user-chip {
+        display: none;
+    }
+
+    .app-main {
+        padding-top: 18px;
+    }
+}
+
+@media (max-width: 400px) {
+    .bell {
+        display: none;
+    }
+
+    .brand-mark {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        font-size: 14px;
+    }
+
+    .header-actions {
+        gap: 4px;
+    }
+
+    .mobile-nav button {
+        padding: 8px 2px;
+        font-size: 10px;
+    }
+
+    .mobile-nav button .icon {
+        width: 18px;
+        height: 18px;
     }
 }

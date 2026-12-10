@@ -12,6 +12,11 @@ module.exports = (sequelize, DataTypes) => {
 
     Order.init(
         {
+            userId: {
+                type: DataTypes.INTEGER,
+                allowNull: true
+            },
+
             customerName: {
                 type: DataTypes.STRING,
                 allowNull: false

@@ -9,6 +9,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+    # Только для локальной отладки: подключайтесь к localhost:5433,
+    # это база контейнера, а не локальный PostgreSQL на 5432.
+    ports:
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -35,7 +39,7 @@ services:
       dockerfile: Dockerfile
     container_name: food-delivery-backend
     restart: unless-stopped
-    command: ["node", "server.js"]
+    command: ["sh", "-c", "npx sequelize-cli db:migrate && node server.js"]
     ports:
       - "3000:3000"
     environment:
@@ -43,6 +47,7 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET}
+      CLIENT_ORIGINS: ${CLIENT_ORIGINS:-http://localhost,http://localhost:5173}
     depends_on:
       postgres:
         condition: service_healthy
@@ -57,8 +62,11 @@ services:
     ports:
       - "3001:3001"
     environment:
+      NODE_ENV: production
+      MONGO_PORT: 3001
       MONGO_URI: mongodb://mongodb:27017/food_delivery
       JWT_SECRET: ${JWT_SECRET}
+      CLIENT_ORIGINS: ${CLIENT_ORIGINS:-http://localhost,http://localhost:5173}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -68,7 +76,10 @@ services:
       context: ./client
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: http://localhost:3000
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+        VITE_MONGO_API_URL: ${VITE_MONGO_API_URL:-http://localhost:3001/mongo}
+        VITE_SOCKET_POSTGRES_URL: ${VITE_SOCKET_POSTGRES_URL:-http://localhost:3000}
+        VITE_SOCKET_MONGO_URL: ${VITE_SOCKET_MONGO_URL:-http://localhost:3001}
     container_name: food-delivery-frontend
     restart: unless-stopped
     ports:

@@ -1,6 +1,11 @@
 
 const mongoose = require("mongoose");
 
+const {
+    ORDER_STATUSES,
+    DEFAULT_STATUS
+} = require("../../config/orderStatuses");
+
 const itemSchema = new mongoose.Schema({
     name: { type: String, required: true, trim: true },
     quantity: { type: Number, required: true, min: 1 },
@@ -8,6 +13,11 @@ const itemSchema = new mongoose.Schema({
 });
 
 const orderSchema = new mongoose.Schema({
+    userId: {
+        type: Number,
+        default: null,
+        index: true
+    },
     customerName: {
         type: String,
         required: true,
@@ -49,10 +59,14 @@ const orderSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ["В обработке", "Доставляется", "Доставлен", "Отменён"],
-        default: "В обработке"
+        enum: ORDER_STATUSES,
+        default: DEFAULT_STATUS
     },
     createdAt: {
+        type: Date,
+        default: Date.now
+    },
+    updatedAt: {
         type: Date,
         default: Date.now
     }

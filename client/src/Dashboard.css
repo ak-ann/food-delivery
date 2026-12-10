@@ -1,0 +1,385 @@
+/* ==========================================================================
+   Аналитика: показатели, воронка статусов, рестораны и последние заказы
+   ========================================================================== */
+
+.dashboard-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 16px;
+}
+
+.dashboard-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.dashboard-panel .panel-head {
+    margin-bottom: 16px;
+}
+
+.dashboard-panel .panel-head h2 {
+    font-size: 17px;
+}
+
+/* ============================== Воронка ================================ */
+
+.status-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.status-bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.status-bar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-soft);
+}
+
+.status-bar-head > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.legend-dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--status-color, var(--muted));
+}
+
+.status-bar-value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--text);
+    font-weight: 700;
+}
+
+.status-bar-value em {
+    color: var(--muted);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 600;
+}
+
+.status-bar-track {
+    height: 8px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--surface-sunken);
+}
+
+.status-bar-fill {
+    display: block;
+    height: 100%;
+    min-width: 0;
+    border-radius: inherit;
+    background: var(--status-color, var(--accent));
+    transition: width 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ============================== Конверсия ============================== */
+
+.conversion {
+    display: flex;
+    align-items: center;
+    gap: clamp(18px, 3vw, 30px);
+    flex-wrap: wrap;
+    justify-content: center;
+    flex: 1;
+}
+
+.donut {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(140px, 15vw, 168px);
+    aspect-ratio: 1;
+    flex: none;
+    border-radius: 50%;
+    background: conic-gradient(
+        var(--success) var(--progress, 0%),
+        var(--surface-sunken) 0
+    );
+}
+
+.donut::before {
+    content: '';
+    position: absolute;
+    inset: 16px;
+    border-radius: 50%;
+    background: var(--surface);
+}
+
+.donut-center {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.1;
+}
+
+.donut-center strong {
+    font-size: clamp(24px, 3vw, 32px);
+    font-weight: 750;
+    letter-spacing: -0.03em;
+}
+
+.donut-center span {
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.conversion-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12.5px;
+    color: var(--text-soft);
+}
+
+.conversion-legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 168px;
+}
+
+.conversion-legend strong {
+    margin-left: auto;
+    color: var(--text);
+    font-size: 13px;
+}
+
+/* ============================== Рестораны ============================== */
+
+.restaurant-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.restaurant-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+}
+
+.restaurant-rank {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    flex: none;
+    margin-top: 1px;
+    border-radius: 9px;
+    background: var(--surface-sunken);
+    color: var(--text-soft);
+    font-size: 11.5px;
+    font-weight: 750;
+}
+
+.restaurant-row:first-child .restaurant-rank {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.restaurant-main {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+}
+
+.restaurant-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12.5px;
+}
+
+.restaurant-line strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 650;
+}
+
+.restaurant-line span {
+    flex: none;
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.restaurant-track {
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--surface-sunken);
+}
+
+.restaurant-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+    transition: width 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.restaurant-orders {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+/* ============================ Последние заказы ========================= */
+
+.recent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.recent-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.recent-row:last-child {
+    border-bottom: none;
+}
+
+.recent-icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.recent-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.recent-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.recent-line strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.recent-amount {
+    flex: none;
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.recent-meta {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.recent-row .badge {
+    flex: none;
+}
+
+.mini-empty {
+    display: grid;
+    place-items: center;
+    flex: 1;
+    min-height: 150px;
+    padding: 20px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface-muted);
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+/* =============================== Адаптив =============================== */
+
+@media (max-width: 1080px) {
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 720px) {
+    .conversion {
+        gap: 18px;
+    }
+
+    .donut {
+        width: 132px;
+    }
+
+    .conversion-legend {
+        flex: 1;
+    }
+
+    .conversion-legend li {
+        min-width: 0;
+    }
+
+    .recent-row {
+        align-items: flex-start;
+    }
+
+    .recent-row .badge {
+        display: none;
+    }
+}

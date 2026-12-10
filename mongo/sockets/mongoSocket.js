@@ -2,10 +2,12 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 
+const { getAllowedOrigins } = require('../../config/allowedOrigins');
+
 function initMongoSocket(server) {
     const io = new Server(server, {
         cors: {
-            origin: ["http://localhost:5173", "http://localhost"],
+            origin: getAllowedOrigins(),
             methods: ['GET', 'POST']
         }
     });
