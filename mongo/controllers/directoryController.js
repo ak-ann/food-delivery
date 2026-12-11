@@ -6,7 +6,6 @@ function escapeRegex(value) {
     return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Фабрика CRUD-контроллеров для справочников MongoDB.
 function createMongoDirectory({
     Model,
     searchFields = [],

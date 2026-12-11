@@ -2,10 +2,13 @@
 const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const {
-    ORDER_STATUSES,
     DEFAULT_STATUS,
     isValidStatus
 } = require("../../config/orderStatuses");
+const {
+    resolveRange,
+    buildStatsPayload
+} = require("../../config/analytics");
 
 // Сумма заказа всегда считается на сервере по составу заказа
 function calculateTotal(items = []) {
@@ -121,67 +124,50 @@ const getAllOrders = async (req, res) => {
     }
 };
 
-// Модуль аналитики: агрегация MongoDB по статусам и ресторанам
+// Модуль аналитики: сводка по заказам MongoDB за выбранный период
 const getOrderStats = async (req, res) => {
     try {
-        const [summary] = await Order.aggregate([
-            {
-                $group: {
-                    _id: null,
-                    total: { $sum: 1 },
-                    revenue: { $sum: "$totalPrice" },
-                    averageCheck: { $avg: "$totalPrice" }
-                }
+        const range = resolveRange(req.query);
+        const filter = {};
+
+        if (range.from || range.to) {
+            filter.createdAt = {};
+
+            if (range.from) {
+                filter.createdAt.$gte = range.from;
             }
-        ]);
 
-        const statusGroups = await Order.aggregate([
-            {
-                $group: {
-                    _id: "$status",
-                    count: { $sum: 1 }
-                }
+            if (range.to) {
+                filter.createdAt.$lte = range.to;
             }
-        ]);
+        }
 
-        const topRestaurants = await Order.aggregate([
-            {
-                $group: {
-                    _id: "$restaurant",
-                    orders: { $sum: 1 },
-                    revenue: { $sum: "$totalPrice" }
+        const projection =
+            "customerName restaurant status totalPrice createdAt updatedAt";
+
+        const orders = await Order.find(filter).select(projection).lean();
+
+        let previousOrders = null;
+
+        if (range.previousFrom && range.previousTo) {
+            previousOrders = await Order.find({
+                createdAt: {
+                    $gte: range.previousFrom,
+                    $lte: range.previousTo
                 }
-            },
-            { $sort: { revenue: -1 } },
-            { $limit: 5 },
-            {
-                $project: {
-                    _id: 0,
-                    restaurant: { $ifNull: ["$_id", "Без ресторана"] },
-                    orders: 1,
-                    revenue: { $round: ["$revenue", 2] }
-                }
-            }
-        ]);
+            })
+                .select(projection)
+                .lean();
+        }
 
-        const byStatus = ORDER_STATUSES.reduce((acc, status) => {
-            acc[status] = 0;
-            return acc;
-        }, {});
-
-        statusGroups.forEach((group) => {
-            byStatus[group._id] = group.count;
-        });
-
-        res.status(200).json({
-            database: "mongo",
-            total: summary?.total || 0,
-            revenue: Math.round((summary?.revenue || 0) * 100) / 100,
-            averageCheck:
-                Math.round((summary?.averageCheck || 0) * 100) / 100,
-            byStatus,
-            topRestaurants
-        });
+        res.status(200).json(
+            buildStatsPayload({
+                database: "mongo",
+                orders,
+                previousOrders,
+                range
+            })
+        );
     } catch (error) {
         res.status(500).json({
             message: "Ошибка при расчёте статистики",

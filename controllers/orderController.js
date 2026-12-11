@@ -2,10 +2,13 @@ const { Op } = require('sequelize');
 
 const { Order } = require('../models');
 const {
-    ORDER_STATUSES,
     DEFAULT_STATUS,
     isValidStatus
 } = require('../config/orderStatuses');
+const {
+    resolveRange,
+    buildStatsPayload
+} = require('../config/analytics');
 
 // Нормализация списка товаров: принимаем строки (старый формат) и объекты
 // с названием, количеством и ценой (единый формат обоих хранилищ)
@@ -159,70 +162,58 @@ exports.getAllOrders = async (req, res) => {
     }
 };
 
-// Модуль аналитики: сводка по заказам PostgreSQL
+// Модуль аналитики: сводка по заказам PostgreSQL за выбранный период
 exports.getOrderStats = async (req, res) => {
     try {
-        const orders = await Order.findAll({
-            attributes: [
-                'id',
-                'restaurant',
-                'status',
-                'totalPrice',
-                'createdAt'
-            ]
-        });
+        const range = resolveRange(req.query);
+        const where = {};
 
-        const byStatus = ORDER_STATUSES.reduce((acc, status) => {
-            acc[status] = 0;
-            return acc;
-        }, {});
+        if (range.from || range.to) {
+            where.createdAt = {};
 
-        const byRestaurant = new Map();
-
-        let revenue = 0;
-
-        orders.forEach((order) => {
-            const price = Number(order.totalPrice) || 0;
-
-            revenue += price;
-
-            if (byStatus[order.status] === undefined) {
-                byStatus[order.status] = 0;
+            if (range.from) {
+                where.createdAt[Op.gte] = range.from;
             }
 
-            byStatus[order.status] += 1;
+            if (range.to) {
+                where.createdAt[Op.lte] = range.to;
+            }
+        }
 
-            const restaurant = order.restaurant || 'Без ресторана';
-            const current = byRestaurant.get(restaurant) || {
-                restaurant,
-                orders: 0,
-                revenue: 0
-            };
+        const attributes = [
+            'id',
+            'customerName',
+            'restaurant',
+            'status',
+            'totalPrice',
+            'createdAt',
+            'updatedAt'
+        ];
 
-            current.orders += 1;
-            current.revenue += price;
+        const orders = await Order.findAll({ where, attributes });
 
-            byRestaurant.set(restaurant, current);
-        });
+        let previousOrders = null;
 
-        const topRestaurants = [...byRestaurant.values()]
-            .sort((a, b) => b.revenue - a.revenue)
-            .slice(0, 5)
-            .map((item) => ({
-                ...item,
-                revenue: Math.round(item.revenue * 100) / 100
-            }));
+        if (range.previousFrom && range.previousTo) {
+            previousOrders = await Order.findAll({
+                where: {
+                    createdAt: {
+                        [Op.gte]: range.previousFrom,
+                        [Op.lte]: range.previousTo
+                    }
+                },
+                attributes
+            });
+        }
 
-        res.status(200).json({
-            database: 'postgres',
-            total: orders.length,
-            revenue: Math.round(revenue * 100) / 100,
-            averageCheck: orders.length
-                ? Math.round((revenue / orders.length) * 100) / 100
-                : 0,
-            byStatus,
-            topRestaurants
-        });
+        res.status(200).json(
+            buildStatsPayload({
+                database: 'postgres',
+                orders,
+                previousOrders,
+                range
+            })
+        );
     } catch (error) {
         console.error(error);
 

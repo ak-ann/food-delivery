@@ -34,8 +34,8 @@ export const fetchOrders = (params = {}, config = {}) =>
   api.get('/orders', { params, ...config });
 
 
-export const fetchOrderStats = (config = {}) =>
-  api.get('/orders/stats', config);
+export const fetchOrderStats = (params = {}, config = {}) =>
+  api.get('/orders/stats', { params, ...config });
 
 
 export const addOrder = (order) =>

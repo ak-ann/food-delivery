@@ -9,7 +9,7 @@
 | Модуль | Что делает |
 |---|---|
 | **Заказы** | Общий CRUD (список, создание, редактирование, удаление, смена статуса), клиентский сценарий «мои заказы», поиск, фильтры по статусу, сортировка |
-| **Аналитика** | Дашборд: KPI (заказы, выручка, средний чек, в работе), воронка статусов, донат-диаграмма «Доставлено», топ ресторанов по выручке, последние заказы |
+| **Аналитика 2.0** | Период 7/30/90 дней или всё время, сравнение с предыдущим периодом, чистая и валовая выручка, KPI с дельтой, график динамики заказов/выручки, воронка с конверсией, пиковые часы, топ ресторанов, автоматические инсайты, список зависших заказов, экспорт CSV |
 | **Кабинет клиента** | Только собственные заказы, KPI по своим заказам, оформление нового заказа через ту же форму |
 | **Справочники** | Рестораны и курьеры (модели, контроллеры, маршруты существуют в backend; клиентский UI каталога удалён) |
 | **Реaltime** | Socket.IO на обоих серверах; администраторы получают уведомления при создании/изменении/удалении заказов; экраны перезагружают данные по событию `orders:changed` |
@@ -54,9 +54,10 @@ food-delivery/
 ├── config/
 │   ├── config.json              # настройки Sequelize по средам (DATABASE_URL)
 │   ├── allowedOrigins.js        # CORS / Socket.IO origins
-│   └── orderStatuses.js         # ORDER_STATUSES, DEFAULT_STATUS, isValidStatus()
+│   ├── orderStatuses.js         # ORDER_STATUSES, DEFAULT_STATUS, isValidStatus()
+│   └── analytics.js             # периоды, сводные метрики, динамика, сравнение
 ├── controllers/
-│   ├── orderController.js       # CRUD заказов + статистика PostgreSQL
+│   ├── orderController.js       # CRUD заказов + аналитика PostgreSQL
 │   ├── directoryController.js   # фабрика CRUD для ресторанов/курьеров
 │   ├── restaurantController.js  # рестораны (PostgreSQL)
 │   └── courierController.js     # курьеры (PostgreSQL)
@@ -101,7 +102,7 @@ food-delivery/
 │       ├── main.jsx             # точка входа React (StrictMode, #root)
 │       ├── App.jsx              # авторизация, шапка, выбор БД, секции, кабинет клиента
 │       ├── CustomerOrders.jsx   # личный кабинет клиента (свои заказы, KPI, OrderModal)
-│       ├── Dashboard.jsx        # аналитика (KPI, воронка, донат, топ ресторанов, последние заказы)
+│       ├── Dashboard.jsx        # аналитика 2.0 (периоды, KPI с дельтой, график, воронка, инсайты, CSV)
 │       ├── Notifications.jsx    # ящик уведомлений + тосты, Socket.IO подписка
 │       ├── socket.js            # createSocket(database, token) для socket.io-client
 │       ├── api.js               # HTTP-функции PostgreSQL/auth (baseURL VITE_API_URL)
@@ -194,7 +195,7 @@ Backend-контейнер запускает `npx sequelize-cli db:migrate && n
 | Метод | Путь | Middleware | Контроллер | Доступ |
 |---|---|---|---|---|
 | GET | `/orders` | auth | `getAllOrders` | любой авторизованный (клиент видит только свои заказы через `userId`) |
-| GET | `/orders/stats` | auth + isAdmin | `getOrderStats` | только админ |
+| GET | `/orders/stats?period=7d\|30d\|90d\|all` | auth + isAdmin | `getOrderStats` | только админ |
 | GET | `/orders/:id` | auth | `getOrderById` | админ — любой; клиент — только свой (`userId`), иначе `403` |
 | POST | `/orders` | auth | `createOrder` | любой авторизованный; `userId` проставляется из токена |
 | PUT | `/orders/:id` | auth + isAdmin | `updateOrder` | только админ (полное обновление) |
@@ -217,7 +218,7 @@ Backend-контейнер запускает `npx sequelize-cli db:migrate && n
 
 Функции:
 - `getAllOrders(req, res)` — `Order.findAll({ where: buildWhere(...), order: buildOrder(...) })`. `buildWhere` добавляет `where.userId = Number(user.id)` для не-админов, фильтры `?status=` и `?search=` (по имени/телефону/адресу/ресторану). Сортировка по `createdAt`, цене, имени клиента.
-- `getOrderStats(req, res)` — агрегация в памяти: общее число, выручка, средний чек, разбивка по статусам, топ-5 ресторанов по выручке.
+- `getOrderStats(req, res)` — аналитика за период `?period=7d|30d|90d|all`: общее число, валовая и чистая выручка (без отмен), средний чек, разбивка по статусам, топ-5 ресторанов, распределение по часам, дневная/месячная динамика и сравнение с предыдущим периодом. Расчёт вынесен в общий модуль `config/analytics.js`.
 - `getOrderById(req, res)` — `findByPk`; если не владелец и не админ → `403`.
 - `createOrder(req, res)` — валидация обязательных полей, `items` (непустой массив), `totalPrice` (≥ 0). `normalizeItems` принимает строки или объекты `{name, quantity, price}`. `userId` = `null` для админа, иначе `Number(req.user.id)`. Статус: админ может передать свой, иначе `DEFAULT_STATUS` («В обработке»). Создаёт заказ, публикует событие `created`.
 - `updateOrder(req, res)` — полное обновление, требует все поля, валидация, `order.update()`, событие `updated`.
@@ -230,7 +231,7 @@ Backend-контейнер запускает `npx sequelize-cli db:migrate && n
 
 Аналогичные функции под префиксом `/mongo/orders`:
 - `getAllOrders` — `Order.find(filter).sort(...)`, не-админ получает `filter.userId = Number(req.user.id)`.
-- `getOrderStats` — агрегация MongoDB (`$group`): итоги, по статусам, топ-5 ресторанов.
+- `getOrderStats` — выборка Mongo с фильтром по `createdAt` и расчёт через общий `config/analytics.js`; контракт ответа полностью совпадает с PostgreSQL.
 - `getOrderById` — проверка `mongoose.isValidObjectId` (`400` при неверном), `404` при отсутствии, `403` при чужом заказе.
 - `createOrder` — `Order.create(...)`, `userId` из токена, статус по умолчанию `DEFAULT_STATUS`, `totalPrice` считается сервером по позициям (`calculateTotal`). Ответ `{message, order}`.
 - `updateOrder` — `findByIdAndUpdate(..., {new: true, runValidators: true})`, пересчёт суммы.
@@ -274,7 +275,7 @@ Backend-контейнер запускает `npx sequelize-cli db:migrate && n
 
 `ADAPTERS = { postgres: postgresAdapter, mongo: mongoAdapter }`, `getAdapter(database)` возвращает нужный. Каждый адаптер реализует одинаковый контракт:
 - `list(params, config)` — получить заказы
-- `stats(config)` — статистика
+- `stats(params, config)` — статистика за период (params: `{ period }`)
 - `create(payload)` — создать заказ
 - `update(id, payload)` — обновить заказ
 - `setStatus(id, status)` — сменить статус
@@ -286,7 +287,7 @@ Backend-контейнер запускает `npx sequelize-cli db:migrate && n
 
 `client/src/api.js` (PostgreSQL, `baseURL = VITE_API_URL || http://localhost:3000`):
 - Axios-инстанс с request-interceptor (Bearer токен из `localStorage`) и response-interceptor (при `401` удаляет токен и диспатчит `auth:expired`).
-- Функции: `fetchOrders(params, config)`, `fetchOrderStats(config)`, `addOrder(order)`, `updateOrder(id, order)`, `updateOrderStatus(id, status)`, `deleteOrder(id)`, `fetchRestaurants`, `addRestaurant`, `updateRestaurant`, `deleteRestaurant`, `fetchCouriers`, `addCourier`, `updateCourier`, `deleteCourier`, `loginUser(data)`, `registerUser(data)`, `fetchProfile()`.
+- Функции: `fetchOrders(params, config)`, `fetchOrderStats(params, config)`, `addOrder(order)`, `updateOrder(id, order)`, `updateOrderStatus(id, status)`, `deleteOrder(id)`, `fetchRestaurants`, `addRestaurant`, `updateRestaurant`, `deleteRestaurant`, `fetchCouriers`, `addCourier`, `updateCourier`, `deleteCourier`, `loginUser(data)`, `registerUser(data)`, `fetchProfile()`.
 
 `client/src/mongoApi.js` (MongoDB, `baseURL = VITE_MONGO_API_URL || http://localhost:3001/mongo`): те же функции с префиксом `fetchMongo…`/`addMongo…` и additionally `updateMongoOrderItem(orderId, itemId, quantity)` (`PATCH /orders/:id/items/:itemId`), а также функции справочников ресторанов/курьеров.
 
@@ -334,14 +335,15 @@ Props: `user`, `database`, `theme`, `onToggleTheme`, `onLogout`.
 
 Props: `database`, `onOpenOrders`.
 
-- Загружает `adapter.stats()` и `adapter.list()` параллельно (`Promise.allSettled`), слушает `orders:changed`.
-- KPI: заказы, выручка, средний чек, в работе.
-- Воронка статусов (STATUS_META): полоски с процентом от общего числа.
-- Донат-диаграмма: `% доставлено` + легенда (доставлено / в работе / отменено).
-- Топ-5 ресторанов по выручке (из статистики сервера или расчёт по заказам).
-- Последние 5 заказов (отсортированы по дате) со статусом.
-- Кнопка «К заказам» (`onOpenOrders`).
-- Скелетоны загрузки, пустые состояния, алерт ошибки.
+- Загружает `adapter.stats({ period })` и `adapter.list()` параллельно (`Promise.allSettled`), слушает `orders:changed` и дополнительно обновляется раз в 60 секунд.
+- Переключатель периода: 7/30/90 дней и всё время; метрика графика: заказы или выручка.
+- KPI с дельтой к предыдущему периоду: чистая выручка, заказы, средний чек, процент отмен, доставлено, в работе.
+- График динамики по дням/месяцам (SVG, без внешних библиотек) с подсказкой по точке.
+- Воронка: создано → принято → кухня → курьер → доставлено, с конверсией между этапами.
+- Донат-диаграмма «Доставлено», пиковые часы (24 столбца), топ-5 ресторанов с долей выручки и средним чеком.
+- Автоматические инсайты: динамика выручки, пиковый час, лидер по выручке, доля отмен, зависшие заказы.
+- Блок «Требуют внимания»: активные заказы без обновления дольше 45 минут.
+- Экспорт текущего среза заказов в CSV, кнопка «К заказам», скелетоны и алерты ошибок.
 
 ### 6.8 Уведомления (`client/src/Notifications.jsx`)
 
@@ -449,6 +451,8 @@ Props: `database`, `open`, `onClose`, `onUnread`.
 - Нет скриптов тестирования в `package.json` (backend test отсутствует; frontend есть `lint`/`build`).
 - `deliveryComment` есть в модели и форме, но старый create-обработчик PostgreSQL не сохранял его — в текущем контроллере сохраняет.
 - Mongo PATCH количества товара пересчитывает `totalPrice` на сервере.
+- «Зависшие» заказы определяются по `updatedAt`, а не по отдельной истории статусов; для точного SLA нужна таблица/коллекция `statusHistory`.
+- Границы периода и группировка по часам считаются в часовом поясе backend-сервера; при развёртывании в Docker (UTC) время может отличаться от локального.
 - Socket-уведомления не обновляют список автоматически без подписки на `orders:changed` (реализовано на экранах заказов и аналитики).
 - Адреса API/Socket для браузера ориентированы на `localhost`; при доступе с другого хоста нужно изменить build-arg/VITE-переменные и пересобрать frontend.
 - История уведомлений и тосты существуют только в состоянии текущей вкладки; после перезагрузки не восстанавливаются.

@@ -29,8 +29,8 @@ const postgresAdapter = {
         const response = await fetchOrders(params, config);
         return response.data;
     },
-    async stats(config = {}) {
-        const response = await fetchOrderStats(config);
+    async stats(params = {}, config = {}) {
+        const response = await fetchOrderStats(params, config);
         return response.data;
     },
     create(payload) {
@@ -56,8 +56,8 @@ const mongoAdapter = {
     list(params, config) {
         return fetchMongoOrders(params, config);
     },
-    stats(config) {
-        return fetchMongoStats(config);
+    stats(params = {}, config = {}) {
+        return fetchMongoStats(params, config);
     },
     create(payload) {
         return addMongoOrder(payload);

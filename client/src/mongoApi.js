@@ -34,8 +34,8 @@ export const fetchMongoOrders = async (params = {}, config = {}) => {
 };
 
 // Сводная статистика (агрегация MongoDB)
-export const fetchMongoStats = async (config = {}) => {
-    const response = await mongoApi.get("/orders/stats", config);
+export const fetchMongoStats = async (params = {}, config = {}) => {
+    const response = await mongoApi.get("/orders/stats", { params, ...config });
     return response.data;
 };
 
